@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-01 (PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-01 (PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1667,3 +1667,18 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 ## 2026-12-01 — Context Change Record: PROJECT_CONTEXT 카테고리 서술 갱신
 
 - 변경 범위: `PROJECT_CONTEXT.md` 카테고리 체계 개편 항목(260724)의 활동 카테고리를 현재 10종으로 보강(022)하고, 활동 카테고리 경계 정의 9개를 하위 목록으로 추가. 기존 7종·9종 서술은 역사 기록으로 남김.
+
+---
+
+## 2026-12-01 — 카드 ⋮ 메뉴 "카테고리 변경" (PR #198)
+
+- 배경: 카테고리만 옮기려 해도 정보 수정 화면까지 들어가야 했음. 카테고리는 항목당 단일 `category_id` 이고 기존 PATCH 가 부분 수정을 받아 재사용 가능함을 먼저 확인.
+- `ItemMenu`: 정보 수정 바로 아래 "카테고리 변경"(`FolderInput`), 위시리스트·다녀온 곳 모두 노출.
+- `CategoryChangeSheet`(신규): 모바일 하단 바텀시트 / `sm` 이상 기존 다이얼로그 위치. 2열 `.option`/`.optionActive` + `CategoryIcon`, 현재 값 `Check`. 행 탭 즉시 저장(확인 버튼 없음, 상단 X 만), 저장 중 누른 행만 `Loader2`·나머지 잠금, 현재 값 재선택은 PATCH 없이 닫힘.
+- 저장: 정보 수정과 같은 `useUpdatePlace`/`useUpdateActivity` PATCH 에 `category_id` 만 — 소유권 확인·목록 캐시 무효화 재사용, 새 API 없음. 파트너 화면은 기존과 같이 서버 공유 데이터로 반영(실시간 푸시 없음, 목록 재조회 시 반영).
+- 토스트 `'{카테고리}'로/으로 옮겼어요` — 조사는 `roParticle`(`lib/josa.ts`, 받침 없음·ㄹ → 로, 그 외 → 으로). 사용자 확인 후 유지.
+- `.gitignore` 에 `/.claude/worktrees/` 추가. SKILL §5-A ItemMenu 항목·시트 규칙 갱신.
+- 검증: lint·tsc·단위 테스트 357·로컬 chromium-db e2e 83 통과. e2e 2건(`isolation.spec.ts` "카드 메뉴 · 카테고리 변경"): 메뉴 순서·현재 값 체크·즉시 저장과 DB 반영·카테고리 필터 반영·파트너 세션 반영·재선택 시 PATCH 없음. 390px 라이트/다크 Playwright 화면 확인. Vercel Preview 배포 성공.
+- CI 1차 실패: e2e 를 별도 파일(`e2e/db/change-category.spec.ts`)로 추가해 `e2eDbSpecGuard` 위반 + 워커 분리로 스텁 상태 충돌(PR #168 과 같은 원인). 테스트를 `isolation.spec.ts` 로 옮겨 재실행 → CI(Lint·Unit·Build, E2E 99 passed, flaky 없음)·Vercel 통과.
+- 스쿼시 머지 `311ee27`. 원격 브랜치 자동 삭제, worktree 정리.
+- 남은 확인: 실기기(iPhone)에서 바텀시트 표시·하단 여백, 파트너 기기 반영은 사용자가 확인.

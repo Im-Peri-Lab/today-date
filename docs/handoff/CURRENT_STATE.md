@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-> **마지막 업데이트: 2026-12-01 (PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
+> **마지막 업데이트: 2026-12-01 (PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
 
 ## 현재 단계
 커플(2인) 계정 전환 완료 + 파트너 표시용 닉네임 추가 단계 — 계정 없는 단일 워크스페이스에서
@@ -9,6 +9,8 @@
 그 외 유지보수 / 점진적 UX 개선, Capacitor 네이티브 앱은 여전히 `main` 미머지 상태로 보류 중.
 
 ## 현재 한 줄 요약
+**카드 ⋮ 메뉴 카테고리 변경(PR #198, 머지 `311ee27`)**: 정보 수정 바로 아래 "카테고리 변경" → 바텀시트에서 탭 즉시 저장, 토스트 `'{카테고리}'로/으로 옮겼어요`. 기존 PATCH·소유권 확인 재사용(새 API 없음). CI·Vercel 통과, 실기기 확인 대기.
+
 **액티비티 카테고리 "오락" 추가(PR #197, 머지 `5e7fbdc`, 마이그레이션 022 적용 완료)**: 체험 바로 뒤에 오락(`Gamepad2`)을 추가해 10종(레저·운동·쇼핑·체험·오락·문화·축제·자연·여행·미분류). 기존 항목 재분류 없음(사용자가 직접). 운영 화면 아이콘 노출 사용자 확인 완료. 카테고리 경계 정의 9개 → PROJECT_CONTEXT. 다음 마이그레이션 번호 023.
 
 **홈 타이틀 새로고침(PR #196, 머지 `788be1f`)**: 홈 상단의 하트나 Today Date 글자를 누르면 홈 카드의 목록 건수와 미리보기를 제자리에서 갱신한다. 당겨서 새로고침과 같은 조회를 사용한다. GitHub CI와 Vercel Preview 배포, 로컬 모바일 크기 브라우저 검증 완료.
@@ -78,6 +80,7 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 는 상세 → CHANGELOG 2026-07-29~2026-08-11.
 
 ## 브랜치 상태
+- `feat/card-menu-change-category` — PR #198 squash 머지(머지 커밋 `311ee27`), 원격 브랜치 자동 삭제, worktree 삭제. 1차 CI 는 e2e 별도 파일로 `e2eDbSpecGuard` 위반·스텁 충돌 → `isolation.spec.ts` 로 이동 후 CI(Lint·Unit·Build, E2E)·Vercel 통과
 - `feat/activity-category-entertainment` — PR #197 squash 머지(머지 커밋 `5e7fbdc`), 원격 브랜치 자동 삭제, 로컬 브랜치·worktree 삭제. 마이그레이션 022 는 머지 전 사용자가 SQL Editor 로 적용, 적용 후 10종 순서 조회 확인. CI(Lint·Unit·Build, E2E)·Vercel 통과
 - `infra/supabase-seoul-region` — PR #184 squash 머지(머지 커밋 `942c13d`), 로컬·리모트 브랜치·worktree 삭제. `scripts/region-migration/`(dump·restore·reload-data·verify) + `vercel.json` `regions` `icn1`. Draft 로 연 뒤 DB 컷오버(재적재·검증·Production 환경변수 서울 교체) 완료 후 머지
 - `fix/login-button-loading-until-home` — PR #182 squash 머지, 로컬·리모트 브랜치·worktree 삭제. `/lock` [로그인]·패스코드 제출 시 홈 전환 완료(언마운트)까지 로딩 유지(15초 안전 타임아웃), `inFlightRef` 로 연속 탭 중복 요청 차단. 실패 경로·인증 로직 변경 없음. Preview 확인은 사용자가 완료

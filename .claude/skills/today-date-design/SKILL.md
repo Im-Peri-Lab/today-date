@@ -619,8 +619,9 @@ iOS Safari 의 `:active` 는 조상에 touchstart 리스너가 있어야 발동�
 
 `ActivityCard`/`PlaceCard`의 ⋮ 메뉴(`ItemMenu`) 항목 구성. 문구는 `STATUS_MENU_LABELS`(`src/lib/labels.ts`) 참조.
 
-- **미방문(wishlist)**: 정보 수정 → 복사하기 → **언제 갈까요?**(값 없을 때, `PlannedAtDialog` 오픈) / **방문예정일 지우기**(값 있을 때, `PlannedAtClearDialog` 확인 후 바로 지움(확인 버튼 "지우기") — 날짜 수정은 카드 메뉴에서 제외, 상세 연필로만; `Calendar` 아이콘) → 다녀온 곳으로 → (구분선) 삭제
-- **방문완료(visited)**: 정보 수정 → 기록 수정 → 복사하기 → 가보고 싶은 곳으로 → (구분선) 삭제
+- **미방문(wishlist)**: 정보 수정 → **카테고리 변경** → 복사하기 → **언제 갈까요?**(값 없을 때, `PlannedAtDialog` 오픈) / **방문예정일 지우기**(값 있을 때, `PlannedAtClearDialog` 확인 후 바로 지움(확인 버튼 "지우기") — 날짜 수정은 카드 메뉴에서 제외, 상세 연필로만; `Calendar` 아이콘) → 다녀온 곳으로 → (구분선) 삭제
+- **방문완료(visited)**: 정보 수정 → **카테고리 변경** → 기록 수정 → 복사하기 → 가보고 싶은 곳으로 → (구분선) 삭제
+- **카테고리 변경**(`FolderInput` 아이콘): **정보 수정 바로 아래**, 두 상태 모두 노출. `CategoryChangeSheet` 를 연다 — 모바일은 하단 고정 바텀시트(위 모서리만 둥글게, 아래에서 슬라이드), `sm` 이상은 기존 다이얼로그 중앙 배치. 목록은 2열 그리드의 `.option`/`.optionActive`(40px, 폼 선택형 옵션과 같은 활성 언어) + `CategoryIcon` + 현재 값 `Check`. **행을 누르면 즉시 저장**(확인 버튼 없음 → §11 입력 다이얼로그지만 CTA 없이 상단 `X` 만), 저장 중엔 누른 행의 체크 자리를 `Loader2` 로 스왑하고 나머지 행은 잠근다. 현재 값을 다시 누르면 저장 없이 닫는다. 저장은 정보 수정과 같은 `useUpdatePlace`/`useUpdateActivity` PATCH(`category_id` 만), 성공 토스트 `'{카테고리}'로/으로 옮겼어요`(조사는 `roParticle`, `lib/josa.ts`).
 - **캘린더에 추가**(`CalendarPlus` 아이콘, §10-L): **복사하기 바로 아래**, 날짜가 있을 때만 노출(`onAddToCalendar` prop 이 있을 때만 그린다 — 위시리스트는 예정일, 다녀온 곳은 방문일 기준)
 
 **순서 근거**: 정보 수정·기록 수정·복사하기·방문 예정일 등록/지우기는 편집·생성 계열 일반 액션(상태 변경보다 위), 상태 변경(다녀온 곳으로/가보고 싶은 곳으로)은 그 아래, 삭제는 파괴적 액션이라 맨 끝. **구분선은 삭제 앞 하나만** 둔다(중간 구분선 없음). 복사하기는 상세 등록 정보 블록의 단독 복사 버튼(§10-B, `DetailBlock` `onCopy`)과 동일 액션이며 `stashActivityDuplicate`/`stashPlaceDuplicate`(`src/lib/duplicatePrefill.ts`) 공용 헬퍼로 DB 즉시 생성 없이 신규 폼 prefill 로 이동한다.

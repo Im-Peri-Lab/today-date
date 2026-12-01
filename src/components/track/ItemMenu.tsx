@@ -1,6 +1,6 @@
 'use client'
 
-import { MoreVertical, Pencil, CalendarCheck, CalendarPlus, Copy, Trash2, CheckCircle2, Undo2, Calendar } from 'lucide-react'
+import { MoreVertical, Pencil, FolderInput, CalendarCheck, CalendarPlus, Copy, Trash2, CheckCircle2, Undo2, Calendar } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -18,6 +18,8 @@ interface ItemMenuProps {
   plannedAt?: string | null
   /** 정보 수정 → 상세의 등록 정보 블록을 편집모드로 연다 */
   onEditInfo: () => void
+  /** 카테고리 변경 → 바텀시트에서 고르면 즉시 저장(정보 수정 화면 진입 없음) */
+  onChangeCategory: () => void
   /** 기록 수정 → 상세의 방문 기록 블록을 편집모드로 연다 (다녀온 곳 전용) */
   onEditVisit: () => void
   /** 복사하기 → 등록 정보만 prefill 한 신규 폼으로 이동 (DB 즉시 생성 없음) */
@@ -35,6 +37,7 @@ export function ItemMenu({
   status,
   plannedAt,
   onEditInfo,
+  onChangeCategory,
   onEditVisit,
   onDuplicate,
   onAddToCalendar,
@@ -55,6 +58,10 @@ export function ItemMenu({
         <DropdownMenuItem onClick={onEditInfo}>
           <Pencil />
           정보 수정
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onChangeCategory}>
+          <FolderInput />
+          카테고리 변경
         </DropdownMenuItem>
         {/* 기록 수정은 방문 기록이 있는 '다녀온 곳'에서만 노출 */}
         {isVisited && (

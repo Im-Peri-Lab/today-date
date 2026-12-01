@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Clock, StickyNote, MapPin } from 'lucide-react'
 import { CategoryBadge } from './CategoryBadge'
 import { ItemMenu } from './ItemMenu'
+import { CategoryChangeSheet } from './CategoryChangeSheet'
 import { CalendarTitlePrefixDialog } from '@/components/CalendarTitlePrefixDialog'
 import { RatingStars } from './RatingStars'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
@@ -29,6 +30,7 @@ import { buildDetailHref } from '@/lib/listReturn'
 import { stashActivityDuplicate } from '@/lib/duplicatePrefill'
 import { formatDotDateCompact, formatDotDateRangeCompact } from '@/lib/date'
 import { REVERT_TO_WISHLIST_PATCH } from '@/lib/revertPatch'
+import { roParticle } from '@/lib/josa'
 import { getCalendarDates } from '@/lib/calendar/event'
 import { useCalendarAdd } from '@/hooks/useCalendarAdd'
 import { cn } from '@/lib/utils'
@@ -50,6 +52,8 @@ export function ActivityCard({ activity, hideMenu, actionSlot, returnTo }: Activ
   const [revertOpen, setRevertOpen] = useState(false)
   const [plannedOpen, setPlannedOpen] = useState(false)
   const [clearPlannedOpen, setClearPlannedOpen] = useState(false)
+  const [categoryOpen, setCategoryOpen] = useState(false)
+  const [pendingCategoryId, setPendingCategoryId] = useState<string | null>(null)
   const calendar = useCalendarAdd('activity')
   const del = useDeleteActivity()
   const update = useUpdateActivity()
@@ -72,6 +76,23 @@ export function ActivityCard({ activity, hideMenu, actionSlot, returnTo }: Activ
           toast.success(`${STATUS_LABELS.wishlist}으로 옮겼어요`)
         },
         onError: () => toast.error('변경 중 오류가 발생했습니다.'),
+      }
+    )
+  }
+
+  // 카테고리 변경 — 정보 수정과 같은 PATCH(소유권 확인 포함)에 category_id 만 보낸다.
+  // 성공 시 훅이 목록 캐시를 무효화해 리스트·카테고리 필터에 바로 반영된다.
+  function handleChangeCategory(category: { id: string; name: string }) {
+    setPendingCategoryId(category.id)
+    update.mutate(
+      { id: activity.id, patch: { category_id: category.id } },
+      {
+        onSuccess: () => {
+          setCategoryOpen(false)
+          toast.success(`'${category.name}'${roParticle(category.name)} 옮겼어요`)
+        },
+        onError: () => toast.error('변경 중 오류가 발생했습니다.'),
+        onSettled: () => setPendingCategoryId(null),
       }
     )
   }
@@ -116,6 +137,7 @@ export function ActivityCard({ activity, hideMenu, actionSlot, returnTo }: Activ
             status={activity.status}
             plannedAt={activity.planned_at}
             onEditInfo={() => navigate(buildDetailHref(detailPath, { edit: 'info', returnTo }))}
+            onChangeCategory={() => setCategoryOpen(true)}
             onEditVisit={() => navigate(buildDetailHref(detailPath, { edit: 'visit', returnTo }))}
             onAddToCalendar={getCalendarDates('activity', activity) ? () => calendar.add(activity) : undefined}
             onDuplicate={() => navigate(stashActivityDuplicate(activity, returnTo))}
@@ -236,6 +258,15 @@ export function ActivityCard({ activity, hideMenu, actionSlot, returnTo }: Activ
         onConfirm={handleClearPlanned}
       />
       <CalendarTitlePrefixDialog {...calendar.prefixDialogProps} />
+      <CategoryChangeSheet
+        open={categoryOpen}
+        onOpenChange={setCategoryOpen}
+        track="activity"
+        title={activity.title}
+        currentCategoryId={activity.category_id}
+        pendingId={pendingCategoryId}
+        onSelect={handleChangeCategory}
+      />
       <PlannedAtDialog
         open={plannedOpen}
         onOpenChange={setPlannedOpen}

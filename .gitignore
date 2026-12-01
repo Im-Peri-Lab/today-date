@@ -54,3 +54,6 @@ next-env.d.ts
 
 # 리전 이전 dump 산출물 (scripts/region-migration) — 커밋 금지
 /.migration/
+
+# Claude Code worktrees (세션별 작업 폴더 — CLAUDE.md 동시 세션 안전 규칙)
+/.claude/worktrees/

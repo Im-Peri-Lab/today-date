@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useState, type PointerEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -42,6 +42,18 @@ interface DragState {
 }
 
 /**
+ * 놓은 직후 "내려앉기" 상태. 순서가 바뀌면 DOM 위치(layout)가 즉시 옮겨 가므로, 끌던 줄은 손을 놓은 자리에서
+ * 보이도록 잔여 거리(y)만큼 transform 을 유지한 채(hold, 애니메이션 없음) 한 프레임 그린 뒤 transform 을
+ * 풀어(land, 150ms) 새 자리로 앉힌다. hold 동안 다른 줄은 transform 이 풀려도 애니메이션하지 않는다.
+ */
+interface SettleState {
+  id: string
+  /** 새 layout 위치에서 손을 놓은 시각 위치까지의 거리(px) */
+  y: number
+  phase: 'hold' | 'land'
+}
+
+/**
  * 카테고리 관리 — 탭별(액티비티/다이닝)로 줄에서 바로 편집한다.
  *  · 순서: 왼쪽 손잡이(≡)를 끌어 옮기고, 놓는 순간 저장(실패하면 원래 순서로 되돌림). 방향키로도 옮길 수 있다.
  *  · 아이콘: 아이콘 버튼 → 선택 시트 / 이름: 이름을 눌러 그 자리에서 입력
@@ -61,6 +73,7 @@ export function CategoryManager() {
   const [iconTarget, setIconTarget] = useState<ManagedCategory | null>(null)
   const [deleting, setDeleting] = useState<ManagedCategory | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [settle, setSettle] = useState<SettleState | null>(null)
   // 놓은 직후 저장 응답을 기다리는 동안 보여 줄 새 순서(캐시가 갱신되기 전 한 프레임 깜빡임 방지)
   const [localOrder, setLocalOrder] = useState<string[] | null>(null)
 
@@ -75,6 +88,23 @@ export function CategoryManager() {
   }, [all, localOrder])
   const ids = movable.map((c) => c.id)
 
+  // hold(1프레임) → land(150ms) → 끝. 두 번의 rAF 로 hold 스타일이 실제로 그려진 뒤 transform 을 푼다.
+  useEffect(() => {
+    if (!settle) return
+    if (settle.phase === 'hold') {
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setSettle((s) => (s ? { ...s, phase: 'land' } : s)))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    }
+    const t = setTimeout(() => setSettle(null), 200)
+    return () => clearTimeout(t)
+  }, [settle])
+
   // ── 순서 저장 ──
   function commitOrder(next: string[]) {
     setLocalOrder(next)
@@ -88,7 +118,7 @@ export function CategoryManager() {
     return {
       onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return
-        if (reorder.isPending || drag) return
+        if (reorder.isPending || drag || settle) return
         const row = e.currentTarget.closest('li')
         e.currentTarget.setPointerCapture(e.pointerId)
         setDrag({ id: c.id, from: index, startY: e.clientY, dy: 0, rowHeight: row?.offsetHeight ?? 40 })
@@ -105,6 +135,8 @@ export function CategoryManager() {
         if (!drag || drag.id !== c.id) return
         const target = dragTargetIndex(drag.from, drag.dy, drag.rowHeight, ids.length)
         const next = moveId(ids, drag.from, target)
+        // 새 layout 에서의 위치(= 목표 칸) 기준으로 손을 놓은 자리까지의 거리. 순서가 안 바뀌면 target===from 이라 dy 그대로.
+        setSettle({ id: c.id, y: drag.dy - (target - drag.from) * drag.rowHeight, phase: 'hold' })
         setDrag(null)
         if (next !== ids) commitOrder(next)
       },
@@ -183,6 +215,10 @@ export function CategoryManager() {
   // 끌리는 동안 줄마다 이동 거리를 계산한다(끌린 줄은 손가락을 따라가고, 나머지는 비켜 선다).
   const target = drag ? dragTargetIndex(drag.from, drag.dy, drag.rowHeight, ids.length) : -1
   function rowStyle(index: number, id: string) {
+    if (settle) {
+      const y = settle.id === id && settle.phase === 'hold' ? settle.y : 0
+      return y ? { transform: `translateY(${y}px)` } : undefined
+    }
     if (!drag) return undefined
     const y = drag.id === id ? drag.dy : rowShift(index, drag.from, target, drag.rowHeight)
     return y ? { transform: `translateY(${y}px)` } : undefined
@@ -226,7 +262,9 @@ export function CategoryManager() {
                 key={c.id}
                 category={c}
                 otherNames={all.filter((o) => o.id !== c.id).map((o) => o.name)}
-                dragging={drag?.id === c.id}
+                dragging={drag?.id === c.id || (settle?.phase === 'hold' && settle.id === c.id)}
+                landing={settle?.phase === 'land' && settle.id === c.id}
+                still={settle?.phase === 'hold' && settle.id !== c.id}
                 style={rowStyle(index, c.id)}
                 handleProps={handlePropsFor(c, index)}
                 showDivider={index > 0}

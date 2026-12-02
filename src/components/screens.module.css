@@ -2337,7 +2337,9 @@ a.notice:active {
 }
 /* 줄 이동·끌림 표현 — 비켜 서는 줄은 부드럽게, 끌리는 줄은 즉시 손가락을 따라가며 떠 있다. */
 .catRow {
-  transition: transform 150ms ease;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
   background: var(--s-card-bg, #ffffff);
 }
 .catRowDragging {
@@ -2346,6 +2348,17 @@ a.notice:active {
   z-index: 2;
   border-radius: 0.75rem;
   box-shadow: var(--s-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05));
+}
+/* 내려앉는 줄 — 그림자는 서서히 사라지되 z-index 는 끝날 때까지 유지(다른 줄 위에 그려진다). */
+.catRowLanding {
+  position: relative;
+  z-index: 2;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+/* 놓는 순간 다른 줄 — layout 이 바뀌며 transform 이 풀리므로 애니메이션하면 이전 자리로 튀었다 돌아온다. */
+.catRowStill {
+  transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .catRow {

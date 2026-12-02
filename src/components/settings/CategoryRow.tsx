@@ -22,6 +22,10 @@ interface CategoryRowProps {
   otherNames: string[]
   /** 끌리는 줄이면 true(떠 있는 모양), style 은 이동 변환 */
   dragging: boolean
+  /** 놓은 뒤 새 자리로 내려앉는 중(다른 줄 위에 그려지고, 그림자가 사라진다) */
+  landing?: boolean
+  /** 다른 줄이 내려앉기를 시작하는 프레임 — transform 이 풀려도 애니메이션하지 않는다 */
+  still?: boolean
   style?: CSSProperties
   handleProps: HandleProps
   showDivider: boolean
@@ -43,6 +47,8 @@ export function CategoryRow({
   category: c,
   otherNames,
   dragging,
+  landing = false,
+  still = false,
   style,
   handleProps,
   showDivider,
@@ -60,6 +66,8 @@ export function CategoryRow({
       className={cn(
         styles.catRow,
         dragging && styles.catRowDragging,
+        landing && styles.catRowLanding,
+        still && styles.catRowStill,
         'flex items-start gap-0.5 py-0.5',
         showDivider && styles.divider
       )}

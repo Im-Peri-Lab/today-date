@@ -2313,6 +2313,66 @@ test.describe('카테고리 관리', () => {
     expect((await stubRowById<StubCategory>('place_categories', BAR.id))?.sort_order).toBe(1)
   })
 
+  for (const dir of ['위', '아래'] as const) {
+    test(`순서: ${dir}로 옮겨 놓으면 옮긴 줄만 놓은 자리에서 새 자리로 내려앉고 다른 줄은 움직이지 않는다`, async ({ page }) => {
+      await openManager(page)
+      const moving = dir === '위' ? BAR : CAFE
+      const handle = page.getByRole('button', { name: new RegExp(`^${moving.name} 순서 변경`) })
+      const box = (await handle.boundingBox())!
+      const rowH = (await page.locator(`li[data-category-id="${moving.id}"]`).boundingBox())!.height
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      const dy = dir === '위' ? -rowH : rowH
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, y + dy / 2, { steps: 4 })
+      await page.mouse.move(x, y + dy * 1.1, { steps: 4 }) // 한 칸 조금 넘게 — 놓는 순간 잔여 거리가 남는다
+
+      await page.waitForTimeout(300) // 비켜 서는 줄의 150ms 이동이 끝난 뒤부터 기록한다
+      // 놓기 직전부터 매 프레임 각 줄의 화면 위치·z-index 를 기록한다.
+      await page.evaluate(() => {
+        const w = window as unknown as { __frames: { tops: Record<string, number>; z: Record<string, string> }[]; __stop: boolean }
+        w.__frames = []
+        w.__stop = false
+        const tick = () => {
+          const tops: Record<string, number> = {}
+          const z: Record<string, string> = {}
+          document.querySelectorAll('li[data-category-id]').forEach((el) => {
+            const id = el.getAttribute('data-category-id')!
+            tops[id] = el.getBoundingClientRect().top
+            z[id] = getComputedStyle(el).zIndex
+          })
+          w.__frames.push({ tops, z })
+          if (!w.__stop) requestAnimationFrame(tick)
+        }
+        tick()
+      })
+      await page.mouse.up()
+      await page.waitForTimeout(600)
+      const frames = await page.evaluate(() => {
+        const w = window as unknown as { __frames: { tops: Record<string, number>; z: Record<string, string> }[]; __stop: boolean }
+        w.__stop = true
+        return w.__frames
+      })
+
+      const final = frames[frames.length - 1].tops
+      // 다른 줄: 드롭 직전 위치가 곧 드롭 후 위치 — 모든 프레임에서 최종 위치와의 차이가 없어야 한다(끌리는 중 비켜 선 위치 포함).
+      for (const id of Object.keys(final).filter((id) => id !== moving.id)) {
+        const maxDev = Math.max(...frames.map((f) => Math.abs(f.tops[id] - final[id])))
+        expect(maxDev, `${id} 가 움직였다`).toBeLessThan(1.5)
+      }
+      // 옮긴 줄: 어떤 프레임에서도 최종 위치에서 1.2줄 이상 벗어나지 않고(튀지 않음), 최종 위치로 수렴한다.
+      const devs = frames.map((f) => Math.abs(f.tops[moving.id] - final[moving.id]))
+      expect(Math.max(...devs)).toBeLessThan(rowH * 0.6)
+      expect(devs[devs.length - 1]).toBeLessThan(1)
+      // 내려앉는 동안(최종 위치와 떨어진 프레임) 옮긴 줄이 다른 줄 위(z-index 2)에 있다.
+      for (const f of frames) {
+        if (Math.abs(f.tops[moving.id] - final[moving.id]) > 1) expect(f.z[moving.id]).toBe('2')
+      }
+      expect((await rowOrder(page)).slice(0, 2)).toEqual(dir === '위' ? [BAR.id, CAFE.id] : [BAR.id, CAFE.id])
+    })
+  }
+
   test('순서: 저장에 실패하면 원래 순서로 되돌아간다', async ({ page }) => {
     await openManager(page)
     await page.route('**/api/place-categories/order', (route) =>

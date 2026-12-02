@@ -1682,3 +1682,16 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - CI 1차 실패: e2e 를 별도 파일(`e2e/db/change-category.spec.ts`)로 추가해 `e2eDbSpecGuard` 위반 + 워커 분리로 스텁 상태 충돌(PR #168 과 같은 원인). 테스트를 `isolation.spec.ts` 로 옮겨 재실행 → CI(Lint·Unit·Build, E2E 99 passed, flaky 없음)·Vercel 통과.
 - 스쿼시 머지 `311ee27`. 원격 브랜치 자동 삭제, worktree 정리.
 - 남은 확인: 실기기(iPhone)에서 바텀시트 표시·하단 여백, 파트너 기기 반영은 사용자가 확인.
+
+---
+
+## 2026-12-02 — 카테고리 커플 소유 전환 (PR #199, 마이그레이션 023)
+
+- 배경: 카테고리를 바꾸려면 매번 SQL 을 돌려야 했다. 커플별로 직접 관리하게 만들 예정(관리 UI 는 다음 작업)이라 그 전제인 데이터 구조만 먼저 커플 단위로 바꿨다. 012 의 "전역 기본(couple_id NULL) + 커플 커스텀" 구상 대신 **커플마다 기본 세트를 복제해 각자 소유**하는 방식으로 결정.
+- 023: `couple_id`(NOT NULL, cascade)·`system_key`·`icon_key` 추가 → 전역 행을 커플별 복제하고 `activities`/`places.category_id` 를 같은 커플의 같은 이름으로 재연결(전/후 지정 건수 비교, 불일치 시 롤백) → 전역 행 삭제 → 커플별 이름·system_key 유니크 → `couples` AFTER INSERT 트리거로 기본 세트 자동 생성 → 타 커플 카테고리 참조 거부 트리거(DB 안전망) → 검증 블록. 멱등.
+- 사전 점검(원격): couples 1, 카테고리 지정 액티비티 90·다이닝 61, 미지정 0. 적용 후: 카테고리 10/11, 지정 90/61 유지, 미분류 `system_key` 1.
+- 앱: 카테고리 GET 은 세션 커플 것만(401 포함). 활동/장소 POST·PATCH 의 타 커플 `category_id` 는 없는 id 와 같은 400(`INVALID_CATEGORY_MESSAGE`). 미분류는 `getUncategorizedId`(`system_key`)로 조회. 아이콘은 `getCategoryIcon(name, iconKey)` — `icon_key` 우선, 없거나 모르는 값이면 이름 매핑 → Tag. 계정 삭제는 카테고리도 명시 삭제(cascade 비의존).
+- 테스트: 커플 분리 테스트에 카테고리 10건(GET 격리, 타 커플 id 생성·수정 거부, 존재 비노출, system_key 조회), 아이콘 해석 테스트 추가. e2e 스텁 시드를 커플별 카테고리로 바꾸고 couples INSERT 트리거 대역 추가. lint·단위 372·build·e2e 99 통과.
+- 운영 메모: 원격 DB 조회는 자동 모드 분류기가 거부해 사전 점검 SQL 을 사용자가 직접 실행. 로컬 스텁 서버 로그인은 패스코드가 아니라 세션 쿠키 주입(e2e 헬퍼 `coupleSessionCookies`)으로 한다. Vercel 의 Supabase 환경변수는 민감값이라 CLI 로 값을 비교할 수 없어, Preview/Production 동일 프로젝트 여부는 대시보드에서 사용자가 확인했다.
+- 남은 확인: 없음(운영 화면은 Preview 와 같은 DB 로 확인 완료). 후속: 커플별 카테고리 관리 UI(이름·순서·아이콘 변경, 미분류 보호는 `system_key` 로 막을 수 있음).
+

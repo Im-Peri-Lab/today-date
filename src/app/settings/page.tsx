@@ -1,15 +1,15 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ChevronRight, Tags } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { TopBar } from '@/components/TopBar'
-import { CalendarTitlePrefixBlock } from '@/components/settings/CalendarTitlePrefixBlock'
+import { SettingsMenu } from '@/components/settings/SettingsMenu'
 import { getSession } from '@/lib/auth/session'
 import { cn } from '@/lib/utils'
 import styles from '@/components/screens.module.css'
 
 /**
- * 설정 화면 — 앱 설정이 한 곳에 쌓이는 자리. 항목은 카드 하나씩 위에서 아래로 추가한다.
- * 캘린더 문구는 이 기기(브라우저)에 저장되는 값이라 서버 조회가 없고, 세션 확인만 한다. 카테고리는 하위 화면에서 API 로 다룬다.
+ * 설정 화면 — 앱 설정이 한 곳에 쌓이는 자리. 항목은 카드 하나 안의 메뉴 목록이고, 줄을 누르면 하위 화면으로 간다.
+ * 서버 조회 없이 세션 확인만 한다(캘린더 문구는 이 기기 저장값이라 목록이 클라이언트에서 읽는다).
  */
 export default async function SettingsPage() {
   const session = await getSession()
@@ -28,24 +28,8 @@ export default async function SettingsPage() {
         <h1 className={cn('mt-4', styles.pageTitle)}>설정</h1>
         <p className={styles.pageSubtitle}>앱 설정을 한 곳에서 관리해요</p>
 
-        <div className="mt-5 space-y-4">
-          <CalendarTitlePrefixBlock />
-          <Link
-            href="/settings/categories"
-            className={cn(
-              styles.card,
-              styles.detailCard,
-              styles.cardInteractive,
-              'flex items-center gap-3 px-5 py-4 lg:px-6 lg:py-5'
-            )}
-          >
-            <Tags className={cn('h-5 w-5 shrink-0', styles.accent)} />
-            <div className="min-w-0 flex-1">
-              <p className={styles.cardTitleSm}>카테고리 관리</p>
-              <p className={styles.previewMetaText}>추가·이름·아이콘·순서·숨김·삭제</p>
-            </div>
-            <ChevronRight className={cn('h-4 w-4 shrink-0', styles.faint)} />
-          </Link>
+        <div className="mt-5">
+          <SettingsMenu />
         </div>
       </div>
     </main>

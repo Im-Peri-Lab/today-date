@@ -2417,3 +2417,29 @@ a.notice:active {
 .catNameInput:disabled {
   opacity: 0.5;
 }
+
+/* 설정 메뉴 줄 — 카드 안 전체 폭 링크. hover·눌림은 연한 중성 면(카드는 그대로, 줄만 반응). */
+.menuRow {
+  transition: background 200ms ease-out;
+}
+@media (hover: hover) {
+  .menuRow:hover {
+    background: var(--s-card-border-strong, #eceaf3);
+    transition-duration: 140ms;
+  }
+}
+.menuRow:active {
+  background: var(--s-card-border-strong, #eceaf3);
+  transition-duration: 0ms;
+}
+.menuRow:focus-visible {
+  outline: none;
+  background: var(--s-card-border-strong, #eceaf3);
+}
+@media (prefers-color-scheme: dark) {
+  .menuRow:hover,
+  .menuRow:active,
+  .menuRow:focus-visible {
+    background: var(--s-accent-soft-bg, #f5f0ff);
+  }
+}

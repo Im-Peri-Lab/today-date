@@ -23,7 +23,7 @@ export default async function CategorySettingsPage() {
         </TopBar>
 
         <h1 className={cn('mt-4', styles.pageTitle)}>카테고리 관리</h1>
-        <p className={styles.pageSubtitle}>우리 커플에 맞게 카테고리를 바꿔요</p>
+        <p className={styles.pageSubtitle}>우리 커플에 맞게 카테고리를 바꿔요 · 파트너와 함께 써요</p>
 
         <div className="mt-5">
           <CategoryManager />

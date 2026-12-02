@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { AlignJustify, Eye, EyeOff, Lock, Trash2 } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { Eye, EyeOff, GripVertical, Lock, Trash2 } from 'lucide-react'
 import { CategoryIcon } from '@/components/track/categoryIcon'
 import type { ManagedCategory } from '@/hooks/useCategories'
 import { CATEGORY_NAME_MAX } from '@/lib/categoryIconKeys'
@@ -36,7 +35,7 @@ interface CategoryRowProps {
 const isSystem = (c: ManagedCategory) => c.system_key != null
 
 /**
- * 카테고리 관리의 한 줄 — 손잡이(≡) · 아이콘 · 이름+건수 · 숨김 토글 · 삭제. 모든 편집이 줄에서 바로 일어난다.
+ * 카테고리 관리의 한 줄 — 손잡이(⋮⋮) · 아이콘 · 이름+건수 · 숨김 토글 · 삭제. 모든 편집이 줄에서 바로 일어난다.
  * 미분류(system_key)는 손잡이·숨김·삭제·이름 편집 없이 이름·건수·잠금 표시만 있다.
  * 버튼은 전부 .iconBtn(36px) 유틸 아이콘 버튼 기준(§7) — 터치 영역을 따로 만들지 않는다.
  */
@@ -67,31 +66,31 @@ export function CategoryRow({
     >
       {/* 손잡이 — 이 버튼 위에서만 끌린다(touch-action:none). 미분류는 같은 폭의 빈칸으로 정렬만 맞춘다. */}
       {system ? (
-        <span className="h-9 w-9 shrink-0" aria-hidden />
+        <span className="-ml-[9px] h-9 w-9 shrink-0" aria-hidden />
       ) : (
         <button
           type="button"
-          className={cn(styles.iconBtn, styles.dragHandle, 'shrink-0')}
+          className={cn(styles.iconBtn, styles.dragHandle, 'shrink-0', '-ml-[9px]')}
           aria-label={`${c.name} 순서 변경 (끌어서 옮기거나 위아래 방향키)`}
           onContextMenu={(e) => e.preventDefault()}
           {...handleProps}
         >
-          <AlignJustify className="h-5 w-5" />
+          <GripVertical className="h-[18px] w-[18px]" />
         </button>
       )}
 
       {system ? (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center" aria-hidden>
-          <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-4 w-4" />
+          <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-[18px] w-[18px]" />
         </span>
       ) : (
         <button
           type="button"
-          className={cn(styles.iconBtn, styles.iconBtnKeepStroke, 'shrink-0', c.is_hidden && 'opacity-50')}
+          className={cn(styles.iconBtn, styles.iconBtnKeepStroke, 'shrink-0', c.is_hidden && 'opacity-40')}
           aria-label={`${c.name} 아이콘 변경`}
           onClick={onOpenIcon}
         >
-          <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-4 w-4" />
+          <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-[18px] w-[18px]" />
         </button>
       )}
 
@@ -119,15 +118,19 @@ export function CategoryRow({
             aria-pressed={c.is_hidden}
             onClick={onToggleHidden}
           >
-            {c.is_hidden ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            {c.is_hidden ? (
+              <EyeOff className="h-[18px] w-[18px]" style={{ color: 'var(--s-faint, #9ca3af)' }} />
+            ) : (
+              <Eye className="h-[18px] w-[18px]" />
+            )}
           </button>
           <button
             type="button"
-            className={cn(styles.iconBtn, 'shrink-0')}
+            className={cn(styles.iconBtn, styles.iconBtnDanger, 'shrink-0')}
             aria-label={`${c.name} 삭제`}
             onClick={onDelete}
           >
-            <Trash2 className="h-5 w-5" />
+            <Trash2 className="h-[18px] w-[18px]" />
           </button>
         </>
       )}
@@ -202,7 +205,7 @@ function NameCell({
         type="button"
         onClick={start}
         aria-label={`${c.name} 이름 수정`}
-        className={cn('flex h-9 w-full min-w-0 items-center gap-1.5 text-left', c.is_hidden && 'opacity-50')}
+        className={cn('flex h-9 w-full min-w-0 items-center gap-1.5 text-left', c.is_hidden && 'opacity-40')}
       >
         <span className={cn('truncate', styles.bodyText)}>{c.name}</span>
         <span className={cn('shrink-0', styles.captionText)}>{c.item_count}건</span>
@@ -212,33 +215,35 @@ function NameCell({
 
   return (
     <div>
-      <Input
-        ref={inputRef}
-        type="text"
-        autoComplete="off"
-        maxLength={CATEGORY_NAME_MAX}
-        value={value}
-        disabled={saving}
-        aria-label={`${c.name} 이름`}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `cat-err-${c.id}` : undefined}
-        onChange={(e) => {
-          setValue(e.target.value)
-          if (error) setError(null)
-        }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            void commit()
-          } else if (e.key === 'Escape') {
-            e.preventDefault()
-            cancel()
-          }
-        }}
-        autoFocus
-        className="h-9"
-      />
+      <div className="flex h-9 items-center">
+        <input
+          ref={inputRef}
+          type="text"
+          autoComplete="off"
+          maxLength={CATEGORY_NAME_MAX}
+          value={value}
+          disabled={saving}
+          aria-label={`${c.name} 이름`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `cat-err-${c.id}` : undefined}
+          onChange={(e) => {
+            setValue(e.target.value)
+            if (error) setError(null)
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              void commit()
+            } else if (e.key === 'Escape') {
+              e.preventDefault()
+              cancel()
+            }
+          }}
+          autoFocus
+          className={styles.catNameInput}
+        />
+      </div>
       {error && (
         <p id={`cat-err-${c.id}`} role="alert" className="mt-1 text-xs text-red-500">
           {error}

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Waves, Pin, Tag, Dumbbell } from 'lucide-react'
 import { CATEGORY_ICONS, ICON_KEYS, getCategoryIcon } from './categoryIcons'
+import { CATEGORY_ICON_KEYS } from './categoryIconKeys'
 
 describe('getCategoryIcon', () => {
   it('icon_key 가 있으면 이름보다 우선한다', () => {
@@ -25,5 +26,9 @@ describe('getCategoryIcon', () => {
       expect(ICON_KEYS[key], key).toBe(CATEGORY_ICONS[name])
     }
     expect(ICON_KEYS.Pin).toBe(Pin)
+  })
+  it('서버 검증용 키 목록과 화면 매핑이 정확히 같다', () => {
+    expect([...CATEGORY_ICON_KEYS].sort()).toEqual(Object.keys(ICON_KEYS).sort())
+    expect(new Set(CATEGORY_ICON_KEYS).size).toBe(CATEGORY_ICON_KEYS.length)
   })
 })

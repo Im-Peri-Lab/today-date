@@ -2315,3 +2315,105 @@ a.notice:active {
   width: 20px;
   height: 20px;
 }
+
+/* 카테고리 관리 줄 — 카테고리 아이콘(accent, stroke 2)을 .iconBtn(36px) 박스에 담는 버튼.
+   공통 블록이 .iconBtn svg 를 stroke 1.25 로 가늘게 하므로 카테고리 아이콘은 다른 화면(칩·뱃지)과
+   같은 굵기(2)로 되돌린다. specificity 가 .iconBtn svg(0,1,1)보다 높다. */
+.iconBtn.iconBtnKeepStroke svg {
+  stroke-width: 2;
+}
+
+/* 카테고리 관리 줄 — 드래그 손잡이. 손잡이 위에서만 터치 스크롤·길게 눌러 선택/메뉴를 막고(그래서 스크롤·탭과
+   겹치지 않는다) 나머지 줄은 평소처럼 스크롤된다. 끌리는 동안엔 포인터가 손잡이에 캡처된다. */
+.dragHandle {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.dragHandle:active {
+  cursor: grabbing;
+}
+/* 줄 이동·끌림 표현 — 비켜 서는 줄은 부드럽게, 끌리는 줄은 즉시 손가락을 따라가며 떠 있다. */
+.catRow {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+  background: var(--s-card-bg, #ffffff);
+}
+.catRowDragging {
+  transition: none;
+  position: relative;
+  z-index: 2;
+  border-radius: 0.75rem;
+  box-shadow: var(--s-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05));
+}
+/* 내려앉는 줄 — 그림자는 서서히 사라지되 z-index 는 끝날 때까지 유지(다른 줄 위에 그려진다). */
+.catRowLanding {
+  position: relative;
+  z-index: 2;
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+/* 놓는 순간 다른 줄 — layout 이 바뀌며 transform 이 풀리므로 애니메이션하면 이전 자리로 튀었다 돌아온다. */
+.catRowStill {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .catRow {
+    transition: none;
+  }
+}
+
+/* 카테고리 관리 — 휴지통은 평소 중립색, 누름·hover 때만 destructive 소프트 면(글자색은 중립 유지). */
+.iconBtn.iconBtnDanger:active:not(:disabled),
+.iconBtn.iconBtnDanger:focus-visible {
+  background: var(--s-destructive-soft-bg, rgba(220, 38, 38, 0.1));
+  color: var(--s-sub, #6b7280);
+  color: color-mix(in srgb, var(--s-ink, #1a1033) 50%, var(--s-sub, #6b7280));
+}
+@media (hover: hover) {
+  .iconBtn.iconBtnDanger:hover:not(:disabled) {
+    background: var(--s-destructive-soft-bg, rgba(220, 38, 38, 0.1));
+    color: var(--s-sub, #6b7280);
+    color: color-mix(in srgb, var(--s-ink, #1a1033) 50%, var(--s-sub, #6b7280));
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .iconBtn.iconBtnDanger:active:not(:disabled),
+  .iconBtn.iconBtnDanger:focus-visible {
+    color: var(--s-sub, #a8a0b8);
+    color: color-mix(in srgb, var(--s-ink, #f5f3fa) 30%, var(--s-sub, #a8a0b8));
+  }
+}
+@media (prefers-color-scheme: dark) and (hover: hover) {
+  .iconBtn.iconBtnDanger:hover:not(:disabled) {
+    color: var(--s-sub, #a8a0b8);
+    color: color-mix(in srgb, var(--s-ink, #f5f3fa) 30%, var(--s-sub, #a8a0b8));
+  }
+}
+
+/* 카테고리 관리 — 이름 인라인 편집. 박스·좌우 패딩·포커스 글로우 없이 글자 시작 위치를 평소 상태와 맞추고,
+   얇은 accent 밑줄(inset shadow — 레이아웃 불변)로만 편집 중을 표시한다. 16px 은 iOS 포커스 자동 확대 방지. */
+.catNameInput {
+  width: 100%;
+  min-width: 0;
+  height: 1.75rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  font-size: 16px;
+  line-height: 1.25rem;
+  color: var(--s-ink, #1a1033);
+  box-shadow: inset 0 -1px 0 var(--s-accent, #7c3aed);
+}
+.catNameInput[aria-invalid='true'] {
+  box-shadow: inset 0 -1px 0 hsl(var(--destructive));
+}
+.catNameInput:disabled {
+  opacity: 0.5;
+}

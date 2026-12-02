@@ -2436,10 +2436,16 @@ a.notice:active {
   outline: none;
   background: var(--s-card-border-strong, #eceaf3);
 }
+/* 다크 면 — hover 는 (hover: hover) 안에서만. 밖에 두면 iOS 에서 홈 메뉴 "설정"을 탭한 좌표에
+   렌더된 첫 줄이 sticky :hover 로 눌린 채 보인다(261202 실기기). :active·:focus-visible 은 항상 적용. */
 @media (prefers-color-scheme: dark) {
-  .menuRow:hover,
   .menuRow:active,
   .menuRow:focus-visible {
+    background: var(--s-accent-soft-bg, #f5f0ff);
+  }
+}
+@media (hover: hover) and (prefers-color-scheme: dark) {
+  .menuRow:hover {
     background: var(--s-accent-soft-bg, #f5f0ff);
   }
 }

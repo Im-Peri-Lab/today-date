@@ -2506,6 +2506,12 @@ test.describe('설정 메뉴 목록', () => {
   const SEEN_KEY = 'today-date:calendar-prefix-intro-seen'
   const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
 
+  // 파일 공통 시나리오(twoCouples)에는 solo 커플이 없다. 직전 묶음이 남긴 미들웨어
+  // session_version 캐시(15초)에 기대지 않도록, loginAsSolo 가 가리키는 커플을 직접 준비한다.
+  test.beforeEach(async () => {
+    await resetStub('solo')
+  })
+
   test('한 카드 안 메뉴 줄 — 캘린더 제목 문구는 현재 값(없으면 "설정 안 함")을 보이고 하위 화면으로 간다', async ({ page }) => {
     await loginAsSolo(page)
     await page.goto('/settings')

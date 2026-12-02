@@ -540,7 +540,7 @@ describe('격리 · couple_id 없는 세션', () => {
 // ──────────────────────────────────────────────
 describe('격리 · 카테고리', () => {
   it('GET /api/activity-categories — A 세션에는 A 의 카테고리만 나온다', async () => {
-    const res = await listActivityCategories()
+    const res = await listActivityCategories(new NextRequest('http://localhost/api/activity-categories'))
     const { data } = await res.json()
     expect(res.status).toBe(200)
     expect(ids(data).sort()).toEqual([ACT_CAT, ACT_CUSTOM_A].sort())
@@ -549,14 +549,14 @@ describe('격리 · 카테고리', () => {
 
   it('GET /api/place-categories — B 세션에는 B 의 카테고리만 나온다', async () => {
     asB()
-    const { data } = await (await listPlaceCategories()).json()
+    const { data } = await (await listPlaceCategories(new NextRequest('http://localhost/api/place-categories'))).json()
     expect(ids(data)).toEqual([PLC_CAT_B])
   })
 
   it('카테고리 GET — 세션이 없으면 401 이고 목록을 주지 않는다', async () => {
     session = { authenticated: false }
-    const a = await listActivityCategories()
-    const p = await listPlaceCategories()
+    const a = await listActivityCategories(new NextRequest('http://localhost/api/activity-categories'))
+    const p = await listPlaceCategories(new NextRequest('http://localhost/api/place-categories'))
     expect(a.status).toBe(401)
     expect(p.status).toBe(401)
     expect((await a.json()).data).toBeUndefined()

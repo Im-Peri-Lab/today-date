@@ -2116,3 +2116,195 @@ test.describe('카드 메뉴 · 카테고리 변경', () => {
     expect(patched).toBe(false)
   })
 })
+
+/**
+ * 카테고리 관리(설정 > 카테고리 관리) — 실제 라우트·스텁 DB.
+ *
+ * 화면 동작(추가·중복 거부·순서·숨김·삭제 시 미분류 이동)과, 화면에 버튼이 없어도 서버가 막아야 하는
+ * 경로(미분류 변경/삭제, 다른 커플 카테고리)를 함께 본다. 응답 코드만 보지 않고 스텁 DB 최종 상태를 확인한다.
+ */
+test.describe('카테고리 관리', () => {
+  const CAFE = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccca1', name: '카페' }
+  const BAR = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccca2', name: '바' }
+  const CAFE_PLACE = 'd2222222-2222-4222-8222-2222222222a1'
+
+  interface StubCategory {
+    id: string
+    couple_id: string
+    name: string
+    sort_order: number
+    is_hidden: boolean
+    icon_key: string | null
+    system_key: string | null
+  }
+
+  test.beforeEach(async () => {
+    await resetStub('paired')
+    for (const [i, c] of [CAFE, BAR].entries()) {
+      await stubInsert('place_categories', {
+        id: c.id, couple_id: refs.soloCouple, name: c.name, icon_key: 'Coffee',
+        system_key: null, sort_order: i + 1, is_default: true, is_hidden: false,
+        created_at: '2026-01-01T00:00:00.000Z',
+      })
+    }
+    // 카페에 연결된 다이닝 1건(삭제 시 미분류로 옮겨지는지 확인용)
+    await stubInsert('places', {
+      id: CAFE_PLACE, couple_id: refs.soloCouple, category_id: CAFE.id, title: 'E2E 카페 항목',
+      area: '성수', status: 'wishlist',
+    })
+  })
+
+  async function openManager(page: Page) {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    await page.getByRole('link', { name: /카테고리 관리/ }).click()
+    await expect(page.getByRole('heading', { name: '카테고리 관리' })).toBeVisible()
+    await page.getByRole('tab', { name: '다이닝' }).click()
+    await expect(page.getByText(CAFE.name, { exact: true })).toBeVisible()
+  }
+
+  async function placeCategories() {
+    return (await stubRows<StubCategory>('place_categories')).filter((c) => c.couple_id === refs.soloCouple)
+  }
+
+  test('설정에서 들어가 탭별 목록이 보이고 미분류에는 편집 컨트롤이 없다', async ({ page }) => {
+    await openManager(page)
+    await expect(page.getByRole('button', { name: `${CAFE.name} 더보기` })).toBeVisible()
+    await expect(page.getByRole('button', { name: `${BAR.name} 더보기` })).toBeVisible()
+    await expect(page.getByText('기본 카테고리', { exact: false })).toBeVisible()
+    await expect(page.getByRole('button', { name: '미분류 더보기' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '미분류 위로' })).toHaveCount(0)
+
+    // 액티비티 탭은 별개 목록
+    await page.getByRole('tab', { name: '액티비티' }).click()
+    await expect(page.getByText(CAFE.name, { exact: true })).toBeHidden()
+  })
+
+  test('추가: 내 커플 소유로 미분류 앞에 생기고, 같은 이름·빈 이름은 거부된다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: '카테고리 추가' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: '저장하기' })).toBeDisabled() // 빈 이름
+
+    await dialog.getByLabel('이름').fill(CAFE.name)
+    await dialog.getByRole('radio', { name: 'Popcorn' }).click()
+    await dialog.getByRole('button', { name: '저장하기' }).click()
+    await expect(dialog.getByText('이미 있는 이름이에요.')).toBeVisible() // 중복
+    expect((await placeCategories()).filter((c) => c.name === CAFE.name)).toHaveLength(1)
+
+    await dialog.getByLabel('이름').fill('브런치')
+    await dialog.getByRole('button', { name: '저장하기' }).click()
+    await expect(page.getByText('카테고리를 추가했어요')).toBeVisible()
+    await expect(dialog).toBeHidden()
+
+    const rows = await placeCategories()
+    const created = rows.find((c) => c.name === '브런치')!
+    expect(created.icon_key).toBe('Popcorn')
+    const unc = rows.find((c) => c.system_key === 'uncategorized')!
+    expect(created.sort_order).toBeLessThan(unc.sort_order) // 미분류는 맨 끝
+  })
+
+  test('이름 변경·순서 변경이 저장된다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
+    await page.getByRole('menuitem', { name: '이름·아이콘 수정' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('이름').fill('커피')
+    await dialog.getByRole('button', { name: '저장하기' }).click()
+    await expect(page.getByText('수정되었습니다!')).toBeVisible()
+    await expect(page.getByText('커피', { exact: true })).toBeVisible()
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.name).toBe('커피')
+
+    // 바를 위로 → 바(1) 커피(2)
+    await page.getByRole('button', { name: `${BAR.name} 위로` }).click()
+    await expect
+      .poll(async () => (await stubRowById<StubCategory>('place_categories', BAR.id))?.sort_order)
+      .toBe(1)
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.sort_order).toBe(2)
+  })
+
+  test('숨김: 등록 폼 선택지에서 빠지고 기존 항목 뱃지는 그대로이며, 해제하면 돌아온다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
+    await page.getByRole('menuitem', { name: '숨기기' }).click()
+    await expect(page.getByText('숨겼어요')).toBeVisible()
+    await expect(page.getByText('숨김', { exact: true })).toBeVisible() // 관리 화면에는 보인다
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.is_hidden).toBe(true)
+
+    // 등록 폼 선택지에서 빠짐
+    await page.goto('/places/new')
+    await expect(page.getByRole('button', { name: BAR.name })).toBeVisible()
+    await expect(page.getByRole('button', { name: CAFE.name, exact: true })).toHaveCount(0)
+
+    // 기존 항목의 뱃지는 그대로
+    await page.goto('/list?tab=place')
+    const card = page.locator('div.group', { hasText: 'E2E 카페 항목' })
+    await expect(card.getByText(CAFE.name, { exact: true })).toBeVisible()
+
+    // 숨김 해제 → 다시 선택지에 나온다
+    await page.goto('/settings/categories')
+    await page.getByRole('tab', { name: '다이닝' }).click()
+    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
+    await page.getByRole('menuitem', { name: '숨김 해제' }).click()
+    await expect(page.getByText('숨김을 해제했어요')).toBeVisible()
+    await page.goto('/places/new')
+    await expect(page.getByRole('button', { name: CAFE.name, exact: true })).toBeVisible()
+  })
+
+  test('삭제: 확인창에 건수가 보이고, 항목은 미분류로 옮겨진 뒤 카테고리가 지워진다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
+    await page.getByRole('menuitem', { name: '삭제' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('1건은 미분류로 옮겨집니다.')).toBeVisible()
+    await dialog.getByRole('button', { name: '삭제' }).click()
+    await expect(page.getByText('삭제했어요. 1건은 미분류로 옮겼어요')).toBeVisible()
+
+    expect(await stubRowById('place_categories', CAFE.id)).toBeFalsy()
+    const unc = (await placeCategories()).find((c) => c.system_key === 'uncategorized')!
+    const place = await stubRowById<{ category_id: string }>('places', CAFE_PLACE)
+    expect(place?.category_id).toBe(unc.id) // 항목은 유실되지 않았다
+    await expect(page.getByText(CAFE.name, { exact: true })).toBeHidden()
+  })
+
+  test('서버가 미분류 이름 변경·숨김·삭제를 거부한다(UI 를 거치지 않아도)', async ({ page }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    const unc = (await placeCategories()).find((c) => c.system_key === 'uncategorized')!
+    const url = `/api/place-categories/${unc.id}`
+
+    expect((await apiCall(page, 'PATCH', url, { name: '기타' })).status).toBe(400)
+    expect((await apiCall(page, 'PATCH', url, { is_hidden: true })).status).toBe(400)
+    expect((await apiCall(page, 'DELETE', url)).status).toBe(400)
+    const after = await stubRowById<StubCategory>('place_categories', unc.id)
+    expect(after).toMatchObject({ name: '미분류', is_hidden: false })
+  })
+})
+
+test.describe('카테고리 관리 · 커플 분리', () => {
+  test('A 세션은 B 의 카테고리를 읽지도 바꾸지도 지우지도 못한다', async ({ page }) => {
+    await loginAsA(page)
+    await page.goto('/settings')
+
+    const list = await apiCall(page, 'GET', '/api/activity-categories?scope=manage')
+    const ids = ((list.json?.data ?? []) as { id: string }[]).map((c) => c.id)
+    expect(ids).toContain(refs.actCategory)
+    expect(ids).not.toContain(refs.actCategoryB)
+
+    const url = `/api/activity-categories/${refs.actCategoryB}`
+    expect((await apiCall(page, 'PATCH', url, { name: '탈취' })).status).toBe(404)
+    expect((await apiCall(page, 'DELETE', url)).status).toBe(404)
+    expect(
+      (await apiCall(page, 'PUT', '/api/activity-categories/order', { ids: [refs.actCategoryB] })).status
+    ).toBe(400)
+    // A 가 B 의 카테고리로 항목을 만들거나 옮기려 해도 거부된다
+    expect(
+      (await apiCall(page, 'PATCH', `/api/activities/${refs.actA1}`, { category_id: refs.actCategoryB })).status
+    ).toBe(400)
+
+    const b = await stubRowById<{ name: string; couple_id: string }>('activity_categories', refs.actCategoryB)
+    expect(b).toMatchObject({ name: '미분류', couple_id: refs.coupleB })
+    const actB1 = await stubRowById<{ category_id: string }>('activities', refs.actB1)
+    expect(actB1?.category_id).toBe(refs.actCategoryB)
+  })
+})

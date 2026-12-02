@@ -1705,3 +1705,13 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 테스트: 카테고리 관리·커플 분리 단위 36건 + e2e. lint·단위 421·build·e2e 117 통과. CI(ci.yml 2개 잡 + Vercel)가 이 PR 에 정상 부착·통과 확인.
 - 남은 확인: 드래그 정렬은 마우스 포인터 e2e 로만 검증 — iOS Safari·Android Chrome 실기기 터치 미확인. 터치 기기엔 이름 편집 Esc 가 없어 바깥 탭(변경 없으면 닫힘)으로 대체.
 
+## 2026-12-02 — 설정 메뉴 목록 통일 (PR #201, 머지 `d0045f6`)
+
+- 배경: 캘린더 제목 문구는 카드 안 인라인 편집, 카테고리 관리는 이동 카드라 방식이 섞여 있었다. 설정이 늘어날 것을 고려해 "줄을 누르면 하위 화면" 하나로 통일.
+- `SettingsMenu`(클라이언트): 카드 하나 안 `ul` 메뉴 목록, `.menuRow`(hover·눌림 줄 배경), 줄 구분선. 캘린더 줄 설명 = 현재 값/"설정 안 함". 항목 추가는 `items` 한 줄.
+- `/settings/calendar-title`(`CalendarTitleEditor`): Input(20자)+도움말+저장. 저장 → `setPrefix`·`markIntroSeen`·토스트·`router.replace('/settings')`. 뒤로 가기 링크는 저장 없음. 저장소는 기존 `localStorage` 그대로.
+- 하위 화면 부제에 적용 범위 표기. 첫 캘린더 추가 안내 다이얼로그의 "나중에 설정에서" 문구는 유지, 주석 경로만 새 화면으로. 홈 메뉴 "설정" 진입점은 `/settings` 하나라 변경 없음.
+- `CalendarTitlePrefixBlock.tsx` 삭제(사용자 승인; 삭제 명령이 권한 설정에 막혀 사용자가 직접 실행). 코드 내 참조 없음, SKILL.md 설명은 새 패턴으로 교체. e2e 4건 추가(메뉴 목록·저장·뒤로 가기·범위 문구). lint·단위 421·build·e2e 121 통과, CI 2잡 + Vercel 통과.
+- 문서: today-date-design SKILL.md §10-L 에 설정 메뉴 목록·하위 화면 패턴과 카테고리 관리 줄 패턴(PR #200 — GripVertical 손잡이, 18px 아이콘·36px 버튼, 숨김 40%·EyeOff faint, 휴지통 중립+누름 destructive 소프트, 밑줄 인라인 편집 16px) 기록.
+- 남은 확인: PR #200 드래그 정렬은 PC·iOS 만 사용자 확인, Android 실기기 미확인.
+

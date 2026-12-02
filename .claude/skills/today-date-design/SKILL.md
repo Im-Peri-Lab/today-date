@@ -1193,9 +1193,20 @@ export const STATUS_LABELS: Record<Status, string> = {
 - **정렬**(`/list` 위시리스트, PR #171): ① 오늘(KST) 이후 예정 — `planned_at` ASC → 같은 날 종일(`planned_time` NULL) 먼저 → `planned_time` ASC ② 지난 예정 — `planned_at` DESC ③ 예정 없음 — `created_at` DESC. 마지막 동률은 `created_at` DESC. 방문예정 필터는 ③만 뺀다. API 응답 직전 `sortWishlistRows`(`lib/data/listOrder.ts`)가 재정렬한다.
 - **캘린더**: 시간이 있으면 시간 지정 일정(Asia/Seoul→UTC `Z`, 종료 = 시작 + 120분, VTIMEZONE 없음), 없으면 기존 종일 출력과 바이트까지 동일.
 
-**`/settings` 설정 화면**: 홈 삼선 메뉴(`HomeMenu` `items` 배열) 이동형(`kind: 'link'`) 항목 "설정"(`Settings` 아이콘) — 내 정보·파트너 정보 다음, 로그아웃 앞. 레이아웃은 `/account` 와 동일(`TopBar` 홈으로, `pageTitle` h1, `pageSubtitle`, `max-w-lg`). **설정은 카드 한 장씩 `space-y-4` 로 쌓는다** — 새 설정은 `components/settings/` 에 카드 블록을 만들어 `page.tsx` 에 한 줄 추가.
-- 첫 카드 `CalendarTitlePrefixBlock`: `AccountInfoBlock` 닉네임 행과 같은 인라인 편집 — 라벨(`fieldLabel`) + 값(`bodyText`, 없으면 faint "설정 안 함") + absolute 연필(`mapActionBtn`), 편집 시 `Input` + 도움말(`text-xs sub`) + **우측 정렬 취소 → 저장**(§인라인 편집 폼 액션 규칙 그대로). 값이 `localStorage` 동기 저장이라 "저장 중..." 상태는 없다. 저장 토스트 "수정되었습니다!".
-- **첫 캘린더 추가 직전 안내**(`CalendarTitlePrefixDialog`, §11 입력 폼 다이얼로그): 입력 하나(`제목 앞에 붙일 문구 (선택)`, 최대 20자) + 하단 **우측 정렬 "취소 → 저장"**(`/settings` 인라인 편집과 같은 버튼·높이 `h-9`, 기기 저장이라 **"저장 중..." 없음**). 입력 중인 값은 다이얼로그가 따로 들고 있다가 **저장할 때만** 반영한다(자동 저장 없음). 버튼은 **문구에만** 적용되고 캘린더 추가는 항상 이어서 진행한다 — 저장: 문구 저장 → 그 문구로 추가 / 취소: 문구 미저장 → 문구 없이 추가 / **X·Esc·바깥 탭 = 취소**. 어느 경우든 "봤음"을 남겨 1회만 뜬다. 방금 저장한 문구는 훅 상태에 반영되기 전이라 `onResolve(titlePrefix)` 로 추가 함수에 직접 넘긴다(`useCalendarAdd`). 문구 저장은 `/settings` 와 같은 `useCalendarTitlePrefix` 훅.
+**`/settings` 설정 화면 — 메뉴 목록 + 하위 화면 (PR #201)**: 홈 삼선 메뉴(`HomeMenu` `items` 배열) 이동형(`kind: 'link'`) 항목 "설정"(`Settings` 아이콘) — 내 정보·파트너 정보 다음, 로그아웃 앞. 레이아웃은 `/account` 와 동일(`TopBar` 홈으로, `pageTitle` h1, `pageSubtitle`, `max-w-lg`).
+- **설정 항목은 한 가지 방식 — "줄을 누르면 하위 화면"**. 인라인 편집 카드를 만들지 않는다. 항목은 **카드 하나(`card detailCard overflow-hidden`) 안의 메뉴 목록**(`SettingsMenu`, `ul > li`)이고, 줄 사이는 `.divider`(첫 줄 제외). 새 설정은 `SettingsMenu` 의 `items` 에 한 줄(href·아이콘·제목·설명) 추가 + 하위 라우트 `app/settings/<이름>/page.tsx` 추가.
+- **메뉴 줄**(`.menuRow` 링크, `flex items-center gap-3 px-5 py-4 lg:px-6`): 왼쪽 아이콘(`h-5 w-5` accent) · 가운데 제목(`cardTitleSm`) + 설명 한 줄(`previewMetaText`, `truncate`) · 오른쪽 `ChevronRight`(`h-4 w-4` faint). 설명 자리에는 **현재 값**을 보인다(값이 없으면 faint "설정 안 함", 값 없는 항목은 기능 요약). 호버·눌림은 줄 배경만 반응(카드는 그대로): 라이트 `--s-card-border-strong`, 다크 `--s-accent-soft-bg`(§5-A 유틸 hover 언어와 동일), 포커스는 hover 와 동일 면.
+- **하위 화면 공통 구성**(`/settings/categories`·`/settings/calendar-title`): `TopBar` 안 `backLink` "설정으로"(저장 없이 돌아감) + `pageTitle` h1 + `pageSubtitle`. 부제에 **적용 범위를 짧게 표시**한다 — 이 기기에만 저장되는 값은 "이 기기에만 적용돼요"(캘린더 문구), 커플 단위로 서버에 저장되는 값은 "파트너와 함께 써요"(카테고리).
+- **캘린더 제목 문구 하위 화면**(`CalendarTitleEditor`): 카드 한 장 — 라벨 + `Input`(최대 20자) + 도움말(`text-xs sub`, "이 기기에만 저장돼요") + 우측 정렬 **저장** 버튼(`h-9`, Tier B). 취소 버튼은 두지 않는다(뒤로 가기 링크가 취소). 저장 → `markIntroSeen()` → 토스트 "수정되었습니다!" → `router.replace('/settings')`(뒤로 가기가 편집 화면으로 되돌아오지 않게). 값이 `localStorage` 동기 저장이라 "저장 중..." 상태는 없다.
+- **첫 캘린더 추가 직전 안내**(`CalendarTitlePrefixDialog`, §11 입력 폼 다이얼로그): 입력 하나(`제목 앞에 붙일 문구 (선택)`, 최대 20자) + 하단 **우측 정렬 "취소 → 저장"**(저장 버튼은 설정 하위 화면과 같은 높이 `h-9`, 기기 저장이라 **"저장 중..." 없음**). 입력 중인 값은 다이얼로그가 따로 들고 있다가 **저장할 때만** 반영한다(자동 저장 없음). 버튼은 **문구에만** 적용되고 캘린더 추가는 항상 이어서 진행한다 — 저장: 문구 저장 → 그 문구로 추가 / 취소: 문구 미저장 → 문구 없이 추가 / **X·Esc·바깥 탭 = 취소**. 어느 경우든 "봤음"을 남겨 1회만 뜬다. 방금 저장한 문구는 훅 상태에 반영되기 전이라 `onResolve(titlePrefix)` 로 추가 함수에 직접 넘긴다(`useCalendarAdd`). 문구 저장은 `/settings` 와 같은 `useCalendarTitlePrefix` 훅.
+
+**카테고리 관리 줄 패턴 (`/settings/categories`, PR #200)** — 줄에서 바로 편집하는 목록의 기준:
+- **줄 구성**(`CategoryRow`, 한 줄 ≈ 40px): 손잡이 · 카테고리 아이콘 · 이름 + 건수(한 줄) · 눈 · 휴지통. 모든 버튼은 `.iconBtn` **36px 터치 영역**, 글리프는 **18px**(손잡이·눈·휴지통·카테고리 아이콘 모두 `h-[18px] w-[18px]`). ⋮ 메뉴는 없다.
+- **손잡이**: `GripVertical`(홈 햄버거 `AlignJustify` 와 혼동 방지). `.dragHandle`(`touch-action:none`은 **손잡이에만**) + Pointer Events. 아이콘이 카드 안쪽 시작선에 맞도록 버튼을 `-ml-[9px]`(= (36−18)/2)로 당긴다(터치 영역 유지). 놓는 순간 저장·실패 시 롤백, 방향키 대체. 놓을 때: 옮긴 줄만 `hold`(1프레임, 놓은 자리 유지) → `land`(150ms 내려앉기, z-index 2 유지, 그림자 소멸), 다른 줄은 `catRowStill`(transition 없음) — layout 변경과 transform 트랜지션이 겹쳐 줄이 튀던 문제의 해법.
+- **숨김 줄**: 줄 내용(아이콘·이름·건수)만 **투명도 40%**, 눈 아이콘은 `EyeOff` + 색 `--s-faint`. **손잡이·휴지통은 흐리게 하지 않는다**(항상 조작 가능).
+- **휴지통**: 평소 중립색(다른 `.iconBtn` 과 동일). **누름(active)·hover·포커스 때만** 배경 `--s-destructive-soft-bg`(글자색은 중립 유지, 다크도 동일) — `.iconBtnDanger`. 삭제는 건수와 무관하게 확인창.
+- **인라인 이름 편집**(`.catNameInput`): 박스 테두리·좌우 패딩·포커스 글로우 **없음**. 글자 시작 위치·줄 높이는 평소 상태와 동일하고, **얇은 accent 밑줄**(inset box-shadow 1px — 레이아웃 불변, 오류 시 destructive 색)로만 편집 중을 표시한다. 글자 크기 **16px**(iOS 포커스 자동 확대 방지). Enter·바깥 탭=저장, Esc=원복, 오류는 줄 아래 `text-xs`.
+- **미분류 줄**: 손잡이·아이콘 버튼·이름 편집·숨김·삭제 없이 맨 아래 고정(이름·건수·`Lock`만).
 
 ---
 

@@ -6,7 +6,7 @@ export async function getPlaceById(id: string, coupleId: string): Promise<Place 
   const supabase = getSupabaseClient()
   const { data, error } = await supabase
     .from('places')
-    .select('*, category:place_categories(id,name,icon,color)')
+    .select('*, category:place_categories(id,name,icon,icon_key,color)')
     .eq('id', id)
     .eq('couple_id', coupleId)
     .single()

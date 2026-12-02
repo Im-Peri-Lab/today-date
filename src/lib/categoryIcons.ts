@@ -57,6 +57,39 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   미분류: Pin,
 }
 
-export function getCategoryIcon(name: string): LucideIcon {
+/**
+ * DB 에 저장되는 아이콘 키(category.icon_key, 023) → lucide 아이콘.
+ * 키는 lucide 컴포넌트 이름 그대로다. 카테고리를 만드는 UI 가 생기면 이 목록이 선택지가 된다.
+ */
+export const ICON_KEYS: Record<string, LucideIcon> = {
+  Waves,
+  Dumbbell,
+  ShoppingBag,
+  Puzzle,
+  Gamepad2,
+  Drama,
+  PartyPopper,
+  Leaf,
+  Plane,
+  Utensils,
+  Fish,
+  Soup,
+  Beef,
+  CookingPot,
+  Coffee,
+  Martini,
+  Wheat,
+  ChefHat,
+  EggFried,
+  Pin,
+  Tag,
+}
+
+/**
+ * 화면용 아이콘 선택: icon_key(DB) → 카테고리명 매핑 → Tag 순으로 폴백한다.
+ * icon_key 가 NULL 이거나 알 수 없는 값이어도 깨지지 않는다.
+ */
+export function getCategoryIcon(name: string, iconKey?: string | null): LucideIcon {
+  if (iconKey && ICON_KEYS[iconKey]) return ICON_KEYS[iconKey]
   return CATEGORY_ICONS[name] ?? Tag
 }

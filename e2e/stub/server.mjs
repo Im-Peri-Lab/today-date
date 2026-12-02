@@ -69,6 +69,9 @@ const NOT_NULL = {
   places: ['couple_id', 'title', 'area'],
   recommendations_log: ['couple_id', 'track'],
   users: ['couple_id', 'email'],
+  // 023 — 카테고리는 커플 소유다.
+  activity_categories: ['couple_id', 'name'],
+  place_categories: ['couple_id', 'name'],
   email_tokens: ['token_hash', 'purpose', 'target_email', 'expires_at'],
 }
 
@@ -435,6 +438,17 @@ async function handleControl(req, res, url) {
   return sendError(res, 404, 'STUB', `알 수 없는 control 경로: ${path}`)
 }
 
+function seedDefaultCategories(coupleId) {
+  const now = new Date().toISOString()
+  for (const [table, icon_key] of [['activity_categories', 'Pin'], ['place_categories', 'Pin']]) {
+    rowsOf(table).push({
+      id: randomUUID(), couple_id: coupleId, name: '미분류', icon: '📌', icon_key,
+      system_key: 'uncategorized', color: '#9E9E9E', sort_order: 99,
+      is_default: true, is_hidden: false, created_at: now,
+    })
+  }
+}
+
 async function handleRest(req, res, url) {
   const table = url.pathname.replace('/rest/v1/', '').split('/')[0]
   if (!table) return sendError(res, 404, 'STUB', '테이블이 지정되지 않았습니다.')
@@ -483,6 +497,9 @@ async function handleRest(req, res, url) {
       }
       rowsOf(table).push(row)
       inserted.push(row)
+      // 023 의 couples AFTER INSERT 트리거 대역 — 실제는 기본 세트 전체를 만들지만,
+      // 스텁은 앱이 의존하는 '미분류'(system_key) 한 쌍만 만든다.
+      if (table === 'couples') seedDefaultCategories(row.id)
     }
     if (!wantsRepresentation(req)) {
       res.writeHead(201, { 'Content-Type': 'application/json' })

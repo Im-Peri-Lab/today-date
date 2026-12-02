@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getActivityById } from '@/lib/data/activities'
 import { isRowOwnedByCouple } from '@/lib/data/ownership'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { isCategoryOwnedByCouple, INVALID_CATEGORY_MESSAGE } from '@/lib/data/categories'
 import { requireCoupleScope } from '@/lib/auth/coupleScope'
 import { readJsonBody, zodErrorResponse } from '@/lib/api/validation'
 import {
@@ -89,6 +90,13 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     // 요청이 0건 변경으로 조용히 성공해 버린다(§ isRowOwnedByCouple).
     if (!(await isRowOwnedByCouple('activities', id, scope.coupleId))) return NOT_FOUND()
 
+    // 카테고리를 바꾸는 요청이면 이 커플 것인지 확인한다(null=카테고리 해제는 통과).
+    if (payload.category_id) {
+      if (!(await isCategoryOwnedByCouple('activity_categories', payload.category_id, scope.coupleId))) {
+        return NextResponse.json({ error: INVALID_CATEGORY_MESSAGE }, { status: 400 })
+      }
+    }
+
     const supabase = getSupabaseClient()
     const { data, error } = await supabase
       .from('activities')
@@ -96,7 +104,7 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
       .eq('id', id)
       // 확인과 실행 사이의 경합을 막는 조건 — 확인만으로 끝내지 않는다.
       .eq('couple_id', scope.coupleId)
-      .select('*, category:activity_categories(id,name,icon,color)')
+      .select('*, category:activity_categories(id,name,icon,icon_key,color)')
       .single()
 
     if (error) return NOT_FOUND()

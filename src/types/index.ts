@@ -15,6 +15,10 @@ export interface ActivityCategory {
   id: string
   name: string
   icon: string | null
+  /** lucide 아이콘 키(023). NULL 이면 화면이 이름 매핑으로 폴백한다. */
+  icon_key?: string | null
+  /** 시스템 식별자(023). 'uncategorized'=미분류. */
+  system_key?: string | null
   color: string | null
   sort_order: number
   is_default: boolean
@@ -26,6 +30,10 @@ export interface PlaceCategory {
   id: string
   name: string
   icon: string | null
+  /** lucide 아이콘 키(023). NULL 이면 화면이 이름 매핑으로 폴백한다. */
+  icon_key?: string | null
+  /** 시스템 식별자(023). 'uncategorized'=미분류. */
+  system_key?: string | null
   color: string | null
   sort_order: number
   is_default: boolean

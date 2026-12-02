@@ -709,7 +709,7 @@ export function ActivityRecommendWizard() {
                   onClick={() => toggleCat(c.id)}
                   className={cn(styles.chip, categoryIds.includes(c.id) && styles.chipActive)}
                 >
-                  <CategoryIcon name={c.name} className="h-3.5 w-3.5" />
+                  <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-3.5 w-3.5" />
                   {c.name}
                 </button>
               ))}

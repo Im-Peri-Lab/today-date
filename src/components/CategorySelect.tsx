@@ -48,7 +48,7 @@ export function CategorySelect({ track, value, onChange, disabled, error }: Cate
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap gap-2">
         {categories.map((cat) => {
-          const Icon = getCategoryIcon(cat.name)
+          const Icon = getCategoryIcon(cat.name, cat.icon_key)
           const active = value === cat.id
           return (
             <button

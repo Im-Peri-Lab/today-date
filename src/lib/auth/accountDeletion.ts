@@ -160,6 +160,16 @@ export async function deleteSoloAccount(coupleId: string): Promise<DeleteAccount
       )
     }
 
+    // ── 1b. 이 커플의 카테고리(023 — 커플 소유) ──
+    // DB 는 couples 삭제 시 cascade 로 지우지만, 앱은 cascade 에 기대지 않고 명시적으로 지운다.
+    // 항목(1번)을 먼저 지웠으므로 category_id 참조는 이미 없다.
+    for (const table of ['activity_categories', 'place_categories'] as const) {
+      deleted[table] = await countDeleted(
+        table,
+        supabase.from(table).delete().eq('couple_id', coupleId).select('id')
+      )
+    }
+
     // ── 2. 이 커플이 보낸 파트너 초대 ──
     deleted['email_tokens.couple'] = await countDeleted(
       'email_tokens',

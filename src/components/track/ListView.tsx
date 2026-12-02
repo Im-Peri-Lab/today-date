@@ -355,7 +355,7 @@ export function ListView() {
                         active={actCats.includes(c.id)}
                         onClick={() => toggleCat(actCats, c.id, setActCats)}
                       >
-                        <CategoryIcon name={c.name} className="h-3.5 w-3.5" />
+                        <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-3.5 w-3.5" />
                         {c.name}
                       </Chip>
                     ))}
@@ -464,7 +464,7 @@ export function ListView() {
                         active={placeCats.includes(c.id)}
                         onClick={() => toggleCat(placeCats, c.id, setPlaceCats)}
                       >
-                        <CategoryIcon name={c.name} className="h-3.5 w-3.5" />
+                        <CategoryIcon name={c.name} iconKey={c.icon_key} className="h-3.5 w-3.5" />
                         {c.name}
                       </Chip>
                     ))}

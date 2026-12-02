@@ -2315,3 +2315,40 @@ a.notice:active {
   width: 20px;
   height: 20px;
 }
+
+/* 카테고리 관리 줄 — 카테고리 아이콘(accent, stroke 2)을 .iconBtn(36px) 박스에 담는 버튼.
+   공통 블록이 .iconBtn svg 를 stroke 1.25 로 가늘게 하므로 카테고리 아이콘은 다른 화면(칩·뱃지)과
+   같은 굵기(2)로 되돌린다. specificity 가 .iconBtn svg(0,1,1)보다 높다. */
+.iconBtn.iconBtnKeepStroke svg {
+  stroke-width: 2;
+}
+
+/* 카테고리 관리 줄 — 드래그 손잡이. 손잡이 위에서만 터치 스크롤·길게 눌러 선택/메뉴를 막고(그래서 스크롤·탭과
+   겹치지 않는다) 나머지 줄은 평소처럼 스크롤된다. 끌리는 동안엔 포인터가 손잡이에 캡처된다. */
+.dragHandle {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.dragHandle:active {
+  cursor: grabbing;
+}
+/* 줄 이동·끌림 표현 — 비켜 서는 줄은 부드럽게, 끌리는 줄은 즉시 손가락을 따라가며 떠 있다. */
+.catRow {
+  transition: transform 150ms ease;
+  background: var(--s-card-bg, #ffffff);
+}
+.catRowDragging {
+  transition: none;
+  position: relative;
+  z-index: 2;
+  border-radius: 0.75rem;
+  box-shadow: var(--s-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.05));
+}
+@media (prefers-reduced-motion: reduce) {
+  .catRow {
+    transition: none;
+  }
+}

@@ -15,6 +15,7 @@ import { PullToRefresh } from '@/components/PullToRefresh'
 import { useActivities } from '@/hooks/useActivities'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useActivityCategories, usePlaceCategories } from '@/hooks/useCategories'
+import { pruneCategoryIds } from '@/lib/categoryReorder'
 import { useDebounced } from '@/hooks/useDebounced'
 import {
   DURATION_OPTIONS,
@@ -218,6 +219,22 @@ export function ListView() {
 
   const activityCats = useActivityCategories()
   const placeCatsQuery = usePlaceCategories()
+
+  // URL 의 category_id 가 지금 고를 수 있는 카테고리(삭제·숨김 제외)에 없으면 무시한다. 상태에서 빼면
+  // 아래 replaceState 효과가 URL 에서도 지워 전체 목록이 보인다. 캐시가 낡았을 수 있어 방금 받은
+  // (재조회 중이 아닌) 응답으로만 판단한다 — 낡은 목록으로 새 카테고리 id 를 지우지 않도록.
+  const activityCatIds = activityCats.data
+  const activityCatsFresh = activityCats.isSuccess && !activityCats.isFetching
+  useEffect(() => {
+    if (!activityCatsFresh || !activityCatIds) return
+    setActCats((prev) => pruneCategoryIds(prev, activityCatIds.map((c) => c.id)))
+  }, [activityCatsFresh, activityCatIds])
+  const placeCatIds = placeCatsQuery.data
+  const placeCatsFresh = placeCatsQuery.isSuccess && !placeCatsQuery.isFetching
+  useEffect(() => {
+    if (!placeCatsFresh || !placeCatIds) return
+    setPlaceCats((prev) => pruneCategoryIds(prev, placeCatIds.map((c) => c.id)))
+  }, [placeCatsFresh, placeCatIds])
 
   const activitiesQ = useActivities(
     {

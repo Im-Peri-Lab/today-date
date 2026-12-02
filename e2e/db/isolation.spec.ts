@@ -2160,24 +2160,47 @@ test.describe('카테고리 관리', () => {
     await page.getByRole('link', { name: /카테고리 관리/ }).click()
     await expect(page.getByRole('heading', { name: '카테고리 관리' })).toBeVisible()
     await page.getByRole('tab', { name: '다이닝' }).click()
-    await expect(page.getByText(CAFE.name, { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: `${CAFE.name} 이름 수정` })).toBeVisible()
   }
 
   async function placeCategories() {
     return (await stubRows<StubCategory>('place_categories')).filter((c) => c.couple_id === refs.soloCouple)
   }
 
-  test('설정에서 들어가 탭별 목록이 보이고 미분류에는 편집 컨트롤이 없다', async ({ page }) => {
+  /** 화면에 보이는 줄 순서(카테고리 id) */
+  async function rowOrder(page: Page) {
+    return page.locator('li[data-category-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-category-id')))
+  }
+
+  test('설정에서 들어가 탭별 목록이 보이고 미분류 줄에는 편집 컨트롤이 없다', async ({ page }) => {
     await openManager(page)
-    await expect(page.getByRole('button', { name: `${CAFE.name} 더보기` })).toBeVisible()
-    await expect(page.getByRole('button', { name: `${BAR.name} 더보기` })).toBeVisible()
-    await expect(page.getByText('기본 카테고리', { exact: false })).toBeVisible()
-    await expect(page.getByRole('button', { name: '미분류 더보기' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: '미분류 위로' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: `${CAFE.name} 순서 변경`, exact: false })).toBeVisible()
+    // 한 줄: 이름 옆에 건수
+    await expect(page.getByRole('button', { name: `${CAFE.name} 이름 수정` })).toContainText('1건')
+
+    const unc = page.locator('li', { hasText: '미분류' })
+    await expect(unc).toContainText('1건')
+    await expect(unc.getByRole('button')).toHaveCount(0) // 손잡이·아이콘·이름·숨김·삭제 모두 없음
+    // 맨 아래 고정
+    const order = await rowOrder(page)
+    expect(order[order.length - 1]).toBe((await placeCategories()).find((c) => c.system_key === 'uncategorized')!.id)
 
     // 액티비티 탭은 별개 목록
     await page.getByRole('tab', { name: '액티비티' }).click()
-    await expect(page.getByText(CAFE.name, { exact: true })).toBeHidden()
+    await expect(page.getByRole('button', { name: `${CAFE.name} 이름 수정` })).toBeHidden()
+  })
+
+  test('버튼은 36px 이상 터치 영역이고 손잡이만 touch-action 이 막혀 있다', async ({ page }) => {
+    await openManager(page)
+    for (const name of [`${CAFE.name} 아이콘 변경`, `${CAFE.name} 숨기기`, `${CAFE.name} 삭제`]) {
+      const box = await page.getByRole('button', { name }).boundingBox()
+      expect(box!.width).toBeGreaterThanOrEqual(36)
+      expect(box!.height).toBeGreaterThanOrEqual(36)
+    }
+    const handle = page.getByRole('button', { name: new RegExp(`^${CAFE.name} 순서 변경`) })
+    expect(await handle.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none')
+    const nameBtn = page.getByRole('button', { name: `${CAFE.name} 이름 수정` })
+    expect(await nameBtn.evaluate((el) => getComputedStyle(el).touchAction)).not.toBe('none') // 스크롤 가능
   })
 
   test('추가: 내 커플 소유로 미분류 앞에 생기고, 같은 이름·빈 이름은 거부된다', async ({ page }) => {
@@ -2204,57 +2227,133 @@ test.describe('카테고리 관리', () => {
     expect(created.sort_order).toBeLessThan(unc.sort_order) // 미분류는 맨 끝
   })
 
-  test('이름 변경·순서 변경이 저장된다', async ({ page }) => {
+  test('이름: 눌러서 그 자리에서 고치고 Enter 로 저장한다', async ({ page }) => {
     await openManager(page)
-    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
-    await page.getByRole('menuitem', { name: '이름·아이콘 수정' }).click()
-    const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('이름').fill('커피')
-    await dialog.getByRole('button', { name: '저장하기' }).click()
+    await page.getByRole('button', { name: `${CAFE.name} 이름 수정` }).click()
+    const input = page.getByRole('textbox', { name: `${CAFE.name} 이름` })
+    await input.fill('커피')
+    await input.press('Enter')
     await expect(page.getByText('수정되었습니다!')).toBeVisible()
-    await expect(page.getByText('커피', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '커피 이름 수정' })).toBeVisible()
     expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.name).toBe('커피')
-
-    // 바를 위로 → 바(1) 커피(2)
-    await page.getByRole('button', { name: `${BAR.name} 위로` }).click()
-    await expect
-      .poll(async () => (await stubRowById<StubCategory>('place_categories', BAR.id))?.sort_order)
-      .toBe(1)
-    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.sort_order).toBe(2)
   })
 
-  test('숨김: 등록 폼 선택지에서 빠지고 기존 항목 뱃지는 그대로이며, 해제하면 돌아온다', async ({ page }) => {
+  test('이름: 바깥을 누르면(blur) 저장되고, Esc 는 원복한다', async ({ page }) => {
     await openManager(page)
-    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
-    await page.getByRole('menuitem', { name: '숨기기' }).click()
+    await page.getByRole('button', { name: `${CAFE.name} 이름 수정` }).click()
+    await page.getByRole('textbox', { name: `${CAFE.name} 이름` }).fill('커피')
+    await page.getByRole('heading', { name: '카테고리 관리' }).click() // 바깥 탭
+    await expect(page.getByRole('button', { name: '커피 이름 수정' })).toBeVisible()
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.name).toBe('커피')
+
+    await page.getByRole('button', { name: '커피 이름 수정' }).click()
+    const input = page.getByRole('textbox', { name: '커피 이름' })
+    await input.fill('취소할이름')
+    await input.press('Escape')
+    await expect(page.getByRole('button', { name: '커피 이름 수정' })).toBeVisible()
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.name).toBe('커피')
+  })
+
+  test('이름: 중복·빈 이름은 그 자리에 오류를 보이고 편집을 유지한다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 이름 수정` }).click()
+    const input = page.getByRole('textbox', { name: `${CAFE.name} 이름` })
+
+    await input.fill(BAR.name) // 같은 커플의 다른 카테고리와 중복
+    await input.press('Enter')
+    await expect(page.getByText('이미 있는 이름이에요.')).toBeVisible()
+    await expect(input).toBeVisible() // 편집 유지
+
+    await input.fill('   ') // 빈 이름
+    await input.press('Enter')
+    await expect(page.getByText('이름을 입력해 주세요.')).toBeVisible()
+    await expect(input).toBeVisible()
+
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.name).toBe(CAFE.name)
+  })
+
+  test('아이콘: 아이콘 버튼 → 시트에서 고르면 바로 저장된다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 아이콘 변경` }).click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByRole('radio', { name: 'Coffee' })).toHaveAttribute('aria-checked', 'true')
+    await sheet.getByRole('radio', { name: 'Cake' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(page.getByText('수정되었습니다!')).toBeVisible()
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.icon_key).toBe('Cake')
+  })
+
+  test('순서: 손잡이를 끌어 옮기면 놓는 순간 저장된다', async ({ page }) => {
+    await openManager(page)
+    expect((await rowOrder(page)).slice(0, 2)).toEqual([CAFE.id, BAR.id])
+
+    const handle = page.getByRole('button', { name: new RegExp(`^${BAR.name} 순서 변경`) })
+    const box = (await handle.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 20, { steps: 4 })
+    await page.mouse.move(x, y - 60, { steps: 6 }) // 한 줄 이상 위로
+    await page.mouse.up()
+
+    await expect.poll(async () => (await stubRowById<StubCategory>('place_categories', BAR.id))?.sort_order).toBe(1)
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.sort_order).toBe(2)
+    expect((await rowOrder(page)).slice(0, 2)).toEqual([BAR.id, CAFE.id])
+    const unc = (await placeCategories()).find((c) => c.system_key === 'uncategorized')!
+    expect(unc.sort_order).toBe(3) // 미분류는 계속 맨 끝
+  })
+
+  test('순서: 손잡이에서 방향키로도 옮길 수 있다', async ({ page }) => {
+    await openManager(page)
+    const handle = page.getByRole('button', { name: new RegExp(`^${CAFE.name} 순서 변경`) })
+    await handle.focus()
+    await handle.press('ArrowDown')
+    await expect.poll(async () => (await stubRowById<StubCategory>('place_categories', CAFE.id))?.sort_order).toBe(2)
+    expect((await stubRowById<StubCategory>('place_categories', BAR.id))?.sort_order).toBe(1)
+  })
+
+  test('순서: 저장에 실패하면 원래 순서로 되돌아간다', async ({ page }) => {
+    await openManager(page)
+    await page.route('**/api/place-categories/order', (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: '서버 오류가 발생했습니다.' }) })
+    )
+    const handle = page.getByRole('button', { name: new RegExp(`^${CAFE.name} 순서 변경`) })
+    await handle.focus()
+    await handle.press('ArrowDown')
+    await expect(page.getByText('서버 오류가 발생했습니다.')).toBeVisible()
+    await expect.poll(() => rowOrder(page).then((o) => o.slice(0, 2))).toEqual([CAFE.id, BAR.id])
+    expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.sort_order).toBe(1)
+  })
+
+  test('숨김: 눈 토글로 숨기면 등록 폼 선택지에서 빠지고 기존 항목 뱃지는 그대로, 해제하면 돌아온다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${CAFE.name} 숨기기` }).click()
     await expect(page.getByText('숨겼어요')).toBeVisible()
-    await expect(page.getByText('숨김', { exact: true })).toBeVisible() // 관리 화면에는 보인다
+    // 관리 화면에는 그대로 보이고(흐리게), 토글은 해제 상태가 된다
+    await expect(page.getByRole('button', { name: `${CAFE.name} 숨김 해제` })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: `${CAFE.name} 이름 수정` })).toBeVisible()
     expect((await stubRowById<StubCategory>('place_categories', CAFE.id))?.is_hidden).toBe(true)
 
-    // 등록 폼 선택지에서 빠짐
     await page.goto('/places/new')
     await expect(page.getByRole('button', { name: BAR.name })).toBeVisible()
     await expect(page.getByRole('button', { name: CAFE.name, exact: true })).toHaveCount(0)
 
-    // 기존 항목의 뱃지는 그대로
     await page.goto('/list?tab=place')
     const card = page.locator('div.group', { hasText: 'E2E 카페 항목' })
     await expect(card.getByText(CAFE.name, { exact: true })).toBeVisible()
 
-    // 숨김 해제 → 다시 선택지에 나온다
     await page.goto('/settings/categories')
     await page.getByRole('tab', { name: '다이닝' }).click()
-    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
-    await page.getByRole('menuitem', { name: '숨김 해제' }).click()
+    await page.getByRole('button', { name: `${CAFE.name} 숨김 해제` }).click()
     await expect(page.getByText('숨김을 해제했어요')).toBeVisible()
     await page.goto('/places/new')
     await expect(page.getByRole('button', { name: CAFE.name, exact: true })).toBeVisible()
   })
 
-  test('삭제: 확인창에 건수가 보이고, 항목은 미분류로 옮겨진 뒤 카테고리가 지워진다', async ({ page }) => {
+  test('삭제: 건수가 있으면 "N건은 미분류로 옮겨집니다", 항목은 미분류로 옮겨진 뒤 카테고리가 지워진다', async ({ page }) => {
     await openManager(page)
-    await page.getByRole('button', { name: `${CAFE.name} 더보기` }).click()
-    await page.getByRole('menuitem', { name: '삭제' }).click()
+    await page.getByRole('button', { name: `${CAFE.name} 삭제` }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText('1건은 미분류로 옮겨집니다.')).toBeVisible()
     await dialog.getByRole('button', { name: '삭제' }).click()
@@ -2264,7 +2363,40 @@ test.describe('카테고리 관리', () => {
     const unc = (await placeCategories()).find((c) => c.system_key === 'uncategorized')!
     const place = await stubRowById<{ category_id: string }>('places', CAFE_PLACE)
     expect(place?.category_id).toBe(unc.id) // 항목은 유실되지 않았다
-    await expect(page.getByText(CAFE.name, { exact: true })).toBeHidden()
+    await expect(page.getByRole('button', { name: `${CAFE.name} 이름 수정` })).toBeHidden()
+  })
+
+  test('삭제: 0건이어도 확인창이 뜬다', async ({ page }) => {
+    await openManager(page)
+    await page.getByRole('button', { name: `${BAR.name} 삭제` }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('연결된 항목이 없어요.')).toBeVisible()
+    expect(await stubRowById('place_categories', BAR.id)).toBeTruthy() // 확인 전에는 지워지지 않는다
+    await dialog.getByRole('button', { name: '삭제' }).click()
+    await expect(page.getByText('삭제했어요', { exact: true })).toBeVisible()
+    expect(await stubRowById('place_categories', BAR.id)).toBeFalsy()
+  })
+
+  test('/list URL 의 category_id 가 삭제·숨김된 카테고리면 무시하고 URL 에서도 지운다', async ({ page }) => {
+    await loginAsSolo(page)
+    // 숨김 카테고리 하나를 심는다(삭제된 id 는 DB 에 없는 id 로 대신한다)
+    await stubInsert('place_categories', {
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccca3', couple_id: refs.soloCouple, name: '숨김카테고리',
+      icon_key: 'Tag', system_key: null, sort_order: 9, is_default: false, is_hidden: true,
+      created_at: '2026-01-01T00:00:00.000Z',
+    })
+    const hiddenId = 'cccccccc-cccc-4ccc-8ccc-cccccccccca3'
+    const deletedId = 'cccccccc-cccc-4ccc-8ccc-cccccccccca4' // 존재하지 않는(삭제된) id
+
+    await page.goto(`/list?tab=place&category_id=${hiddenId},${deletedId}`)
+    await waitForList(page)
+    await expect(page.getByText(refs.titlePlcSolo1)).toBeVisible() // 전체 목록
+    await expect.poll(() => new URL(page.url()).searchParams.get('category_id')).toBeNull()
+
+    // 유효한 id 는 그대로 유지된다
+    await page.goto(`/list?tab=place&category_id=${CAFE.id},${deletedId}`)
+    await waitForList(page)
+    await expect.poll(() => new URL(page.url()).searchParams.get('category_id')).toBe(CAFE.id)
   })
 
   test('서버가 미분류 이름 변경·숨김·삭제를 거부한다(UI 를 거치지 않아도)', async ({ page }) => {

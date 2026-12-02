@@ -1,19 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, EyeOff, Lock, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useMemo, useState, type PointerEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { CategoryIcon } from '@/components/track/categoryIcon'
 import { CategoryEditorDialog, type CategoryEditorValue } from './CategoryEditorDialog'
 import { CategoryDeleteDialog } from './CategoryDeleteDialog'
+import { CategoryIconSheet } from './CategoryIconSheet'
+import { CategoryRow, type HandleProps } from './CategoryRow'
 import {
   useCreateCategory,
   useDeleteCategory,
@@ -23,6 +17,7 @@ import {
   type CategoryTrack,
   type ManagedCategory,
 } from '@/hooks/useCategories'
+import { clampDragOffset, dragTargetIndex, moveId, rowShift } from '@/lib/categoryReorder'
 import { cn } from '@/lib/utils'
 import styles from '@/components/screens.module.css'
 
@@ -37,9 +32,21 @@ function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : '요청 처리 중 오류가 발생했습니다.'
 }
 
+interface DragState {
+  id: string
+  from: number
+  startY: number
+  /** 끌린 거리 — 목록 범위 안으로 이미 제한된 값 */
+  dy: number
+  rowHeight: number
+}
+
 /**
- * 카테고리 관리 — 탭별(액티비티/다이닝)로 추가·이름·아이콘·순서·숨김·삭제.
- * 미분류(system_key)는 항목이 옮겨 가는 자리라 이름·숨김·삭제·이동 컨트롤을 두지 않는다(API 도 막는다).
+ * 카테고리 관리 — 탭별(액티비티/다이닝)로 줄에서 바로 편집한다.
+ *  · 순서: 왼쪽 손잡이(≡)를 끌어 옮기고, 놓는 순간 저장(실패하면 원래 순서로 되돌림). 방향키로도 옮길 수 있다.
+ *  · 아이콘: 아이콘 버튼 → 선택 시트 / 이름: 이름을 눌러 그 자리에서 입력
+ *  · 숨김: 눈 토글 / 삭제: 휴지통(건수와 무관하게 확인창)
+ * 미분류(system_key)는 편집 컨트롤 없이 맨 아래 고정이다(API 도 막는다).
  */
 export function CategoryManager() {
   const [track, setTrack] = useState<CategoryTrack>('activity')
@@ -49,45 +56,77 @@ export function CategoryManager() {
   const remove = useDeleteCategory(track)
   const reorder = useReorderCategories(track)
 
-  // null = 닫힘, 'new' = 추가, 그 외 = 수정할 카테고리
-  const [editing, setEditing] = useState<ManagedCategory | 'new' | null>(null)
-  const [editorError, setEditorError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
+  const [iconTarget, setIconTarget] = useState<ManagedCategory | null>(null)
   const [deleting, setDeleting] = useState<ManagedCategory | null>(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  // 놓은 직후 저장 응답을 기다리는 동안 보여 줄 새 순서(캐시가 갱신되기 전 한 프레임 깜빡임 방지)
+  const [localOrder, setLocalOrder] = useState<string[] | null>(null)
 
-  const movable = (categories ?? []).filter((c) => !isSystem(c))
+  const all = useMemo(() => categories ?? [], [categories])
+  const system = all.filter(isSystem)
+  const movable = useMemo(() => {
+    const base = all.filter((c) => !isSystem(c))
+    if (!localOrder) return base
+    const byId = new Map(base.map((c) => [c.id, c]))
+    const ordered = localOrder.map((id) => byId.get(id)).filter((c): c is ManagedCategory => !!c)
+    return ordered.length === base.length ? ordered : base
+  }, [all, localOrder])
+  const ids = movable.map((c) => c.id)
 
-  function move(id: string, delta: -1 | 1) {
-    const ids = movable.map((c) => c.id)
-    const from = ids.indexOf(id)
-    const to = from + delta
-    if (from < 0 || to < 0 || to >= ids.length) return
-    ;[ids[from], ids[to]] = [ids[to], ids[from]]
-    reorder.mutate(ids, { onError: (err) => toast.error(errorMessage(err)) })
+  // ── 순서 저장 ──
+  function commitOrder(next: string[]) {
+    setLocalOrder(next)
+    reorder.mutate(next, {
+      onError: (err) => toast.error(errorMessage(err)), // 캐시는 훅이 원래 순서로 되돌린다
+      onSettled: () => setLocalOrder(null),
+    })
   }
 
-  function save(value: CategoryEditorValue) {
-    setEditorError(null)
-    const done = (message: string) => {
-      setEditing(null)
-      toast.success(message)
+  function handlePropsFor(c: ManagedCategory, index: number): HandleProps {
+    return {
+      onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return
+        if (reorder.isPending || drag) return
+        const row = e.currentTarget.closest('li')
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setDrag({ id: c.id, from: index, startY: e.clientY, dy: 0, rowHeight: row?.offsetHeight ?? 40 })
+      },
+      onPointerMove: (e) => {
+        setDrag((d) =>
+          d && d.id === c.id
+            ? { ...d, dy: clampDragOffset(d.from, e.clientY - d.startY, d.rowHeight, ids.length) }
+            : d
+        )
+      },
+      onPointerUp: (e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+        if (!drag || drag.id !== c.id) return
+        const target = dragTargetIndex(drag.from, drag.dy, drag.rowHeight, ids.length)
+        const next = moveId(ids, drag.from, target)
+        setDrag(null)
+        if (next !== ids) commitOrder(next)
+      },
+      onPointerCancel: () => setDrag(null),
+      onKeyDown: (e) => {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+        e.preventDefault()
+        if (reorder.isPending) return
+        const next = moveId(ids, index, index + (e.key === 'ArrowUp' ? -1 : 1))
+        if (next !== ids) commitOrder(next)
+      },
     }
-    if (editing === 'new') {
-      create.mutate(value, {
-        onSuccess: () => done('카테고리를 추가했어요'),
-        onError: (err) => setEditorError(errorMessage(err)),
-      })
-    } else if (editing) {
-      // 바뀐 필드만 보낸다.
-      const patch: { name?: string; icon_key?: string } = {}
-      if (value.name !== editing.name) patch.name = value.name
-      if (value.icon_key !== editing.icon_key) patch.icon_key = value.icon_key
-      update.mutate(
-        { id: editing.id, patch },
-        {
-          onSuccess: () => done('수정되었습니다!'),
-          onError: (err) => setEditorError(errorMessage(err)),
-        }
-      )
+  }
+
+  // ── 줄 편집 ──
+  async function rename(c: ManagedCategory, name: string): Promise<string | null> {
+    try {
+      await update.mutateAsync({ id: c.id, patch: { name } })
+      toast.success('수정되었습니다!')
+      return null
+    } catch (err) {
+      return errorMessage(err)
     }
   }
 
@@ -101,10 +140,24 @@ export function CategoryManager() {
     )
   }
 
+  function chooseIcon(key: string) {
+    if (!iconTarget) return
+    if (key === (iconTarget.icon_key ?? 'Tag')) return setIconTarget(null)
+    update.mutate(
+      { id: iconTarget.id, patch: { icon_key: key } },
+      {
+        onSuccess: () => {
+          setIconTarget(null)
+          toast.success('수정되었습니다!')
+        },
+        onError: (err) => toast.error(errorMessage(err)),
+      }
+    )
+  }
+
   function confirmDelete() {
     if (!deleting) return
-    const target = deleting
-    remove.mutate(target.id, {
+    remove.mutate(deleting.id, {
       onSuccess: ({ moved }) => {
         setDeleting(null)
         toast.success(moved > 0 ? `삭제했어요. ${moved}건은 미분류로 옮겼어요` : '삭제했어요')
@@ -114,6 +167,25 @@ export function CategoryManager() {
         toast.error(errorMessage(err))
       },
     })
+  }
+
+  function add(value: CategoryEditorValue) {
+    setAddError(null)
+    create.mutate(value, {
+      onSuccess: () => {
+        setAdding(false)
+        toast.success('카테고리를 추가했어요')
+      },
+      onError: (err) => setAddError(errorMessage(err)),
+    })
+  }
+
+  // 끌리는 동안 줄마다 이동 거리를 계산한다(끌린 줄은 손가락을 따라가고, 나머지는 비켜 선다).
+  const target = drag ? dragTargetIndex(drag.from, drag.dy, drag.rowHeight, ids.length) : -1
+  function rowStyle(index: number, id: string) {
+    if (!drag) return undefined
+    const y = drag.id === id ? drag.dy : rowShift(index, drag.from, target, drag.rowHeight)
+    return y ? { transform: `translateY(${y}px)` } : undefined
   }
 
   return (
@@ -133,10 +205,10 @@ export function CategoryManager() {
         ))}
       </div>
 
-      <section className={cn(styles.card, styles.detailCard, 'mt-4 px-5 py-2 lg:px-6')}>
+      <section className={cn(styles.card, styles.detailCard, 'mt-4 px-3 py-1.5 lg:px-4')}>
         {isLoading ? (
-          <div className="space-y-3 py-3" aria-busy="true">
-            {Array.from({ length: 5 }).map((_, i) => (
+          <div className="space-y-2 py-2" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className={cn(styles.skelBar, 'h-9 animate-pulse rounded-lg')} />
             ))}
           </div>
@@ -149,87 +221,35 @@ export function CategoryManager() {
           </div>
         ) : (
           <ul>
-            {categories.map((c, index) => {
-              const system = isSystem(c)
-              const movableIndex = movable.findIndex((m) => m.id === c.id)
-              return (
-                <li
-                  key={c.id}
-                  className={cn('flex items-center gap-2 py-2.5', index > 0 && styles.divider)}
-                >
-                  <CategoryIcon
-                    name={c.name}
-                    iconKey={c.icon_key}
-                    className={cn('h-4 w-4 shrink-0', c.is_hidden && 'opacity-50')}
-                  />
-                  <div className={cn('min-w-0 flex-1', c.is_hidden && 'opacity-60')}>
-                    <span className={cn('block truncate', styles.bodyText)}>{c.name}</span>
-                    <span className={styles.captionText}>
-                      {system ? '기본 카테고리 · ' : ''}
-                      {c.item_count}건
-                    </span>
-                  </div>
-                  {c.is_hidden && (
-                    <span className={cn(styles.visitedTag, styles.visitedTagVisited)}>숨김</span>
-                  )}
-                  {system ? (
-                    <Lock className={cn('mr-2 h-4 w-4 shrink-0', styles.faint)} aria-label="수정할 수 없는 카테고리" />
-                  ) : (
-                    <>
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          className={cn(styles.mapActionBtn, 'disabled:pointer-events-none disabled:opacity-30')}
-                          onClick={() => move(c.id, -1)}
-                          disabled={movableIndex <= 0 || reorder.isPending}
-                          aria-label={`${c.name} 위로`}
-                        >
-                          <ChevronUp className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          className={cn(styles.mapActionBtn, 'disabled:pointer-events-none disabled:opacity-30')}
-                          onClick={() => move(c.id, 1)}
-                          disabled={movableIndex === movable.length - 1 || reorder.isPending}
-                          aria-label={`${c.name} 아래로`}
-                        >
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <button type="button" className={styles.iconBtn} aria-label={`${c.name} 더보기`} />
-                          }
-                        >
-                          <MoreVertical className="h-5 w-5" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setEditorError(null)
-                              setEditing(c)
-                            }}
-                          >
-                            <Pencil />
-                            이름·아이콘 수정
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => toggleHidden(c)}>
-                            {c.is_hidden ? <Eye /> : <EyeOff />}
-                            {c.is_hidden ? '숨김 해제' : '숨기기'}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(c)}>
-                            <Trash2 />
-                            삭제
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </>
-                  )}
-                </li>
-              )
-            })}
+            {movable.map((c, index) => (
+              <CategoryRow
+                key={c.id}
+                category={c}
+                otherNames={all.filter((o) => o.id !== c.id).map((o) => o.name)}
+                dragging={drag?.id === c.id}
+                style={rowStyle(index, c.id)}
+                handleProps={handlePropsFor(c, index)}
+                showDivider={index > 0}
+                onOpenIcon={() => setIconTarget(c)}
+                onRename={(name) => rename(c, name)}
+                onToggleHidden={() => toggleHidden(c)}
+                onDelete={() => setDeleting(c)}
+              />
+            ))}
+            {system.map((c, i) => (
+              <CategoryRow
+                key={c.id}
+                category={c}
+                otherNames={[]}
+                dragging={false}
+                handleProps={NO_HANDLE}
+                showDivider={movable.length + i > 0}
+                onOpenIcon={noop}
+                onRename={async () => null}
+                onToggleHidden={noop}
+                onDelete={noop}
+              />
+            ))}
           </ul>
         )}
       </section>
@@ -239,8 +259,8 @@ export function CategoryManager() {
         variant="outline"
         className="mt-4 h-10 w-full gap-1.5"
         onClick={() => {
-          setEditorError(null)
-          setEditing('new')
+          setAddError(null)
+          setAdding(true)
         }}
         disabled={isLoading || isError}
       >
@@ -248,21 +268,24 @@ export function CategoryManager() {
         카테고리 추가
       </Button>
       <p className={cn('mt-3 text-xs', styles.sub)}>
-        숨긴 카테고리는 필터·등록 폼·추천에서 빠지고, 이미 붙은 항목의 뱃지는 그대로 보여요. 삭제하면
-        연결된 항목은 미분류로 옮겨져요.
+        왼쪽 ≡ 를 끌어 순서를 바꾸고, 아이콘·이름을 눌러 바로 고쳐요. 숨긴 카테고리는 필터·등록 폼·추천에서 빠지고
+        이미 붙은 항목의 뱃지는 그대로 보여요. 삭제하면 연결된 항목은 미분류로 옮겨져요.
       </p>
 
       <CategoryEditorDialog
-        open={editing !== null}
-        onOpenChange={(open) => !open && setEditing(null)}
-        initial={
-          editing && editing !== 'new'
-            ? { id: editing.id, name: editing.name, icon_key: editing.icon_key ?? 'Tag' }
-            : null
-        }
-        saving={create.isPending || update.isPending}
-        error={editorError}
-        onSave={save}
+        open={adding}
+        onOpenChange={setAdding}
+        saving={create.isPending}
+        error={addError}
+        onSave={add}
+      />
+      <CategoryIconSheet
+        open={iconTarget !== null}
+        onOpenChange={(open) => !open && setIconTarget(null)}
+        name={iconTarget?.name ?? ''}
+        currentKey={iconTarget?.icon_key ?? 'Tag'}
+        saving={update.isPending}
+        onSelect={chooseIcon}
       />
       <CategoryDeleteDialog
         open={deleting !== null}
@@ -274,4 +297,13 @@ export function CategoryManager() {
       />
     </div>
   )
+}
+
+const noop = () => {}
+const NO_HANDLE: HandleProps = {
+  onPointerDown: noop,
+  onPointerMove: noop,
+  onPointerUp: noop,
+  onPointerCancel: noop,
+  onKeyDown: noop,
 }

@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-02 (PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-02 (PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1724,3 +1724,11 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 검증: Playwright iPhone 13 에뮬레이션 + CDP 로 sticky `:hover` 강제 → 수정 전 다크에서 첫 줄 칠해짐, 수정 후 없음, `:active`·키보드 focus-visible·데스크톱 hover 유지. lint·단위 421·build 통과, 빌드 CSS 가드 유지 확인, Vercel 체크 통과, Preview 다크 iPhone 실기기 사용자 확인 완료.
 - 운영 메모: 지정 브랜치명 `fix/settings-list-stuck-active-state` 생성이 권한 정책에 막혀 세션 브랜치 `claude/settings-list-stuck-active-state-kmg1rt` 로 진행. 원격 브랜치는 머지 시 자동 삭제.
 - 남은 확인: 없음. 범위 밖 참고 — 리스트 행이 아닌 `.textLink`·`.backLink`·`.tab`·`.chipActive`·`.optionActive`·`.dateClear`·`.fab` 의 `:hover` 도 `(hover: hover)` 가드 밖(별도 트랙 후보).
+
+## 2026-12-02 — 리포 CLAUDE.md 에 Track A/B·마무리 체인 규칙화 (PR #203, 머지 `e5964c0`)
+
+- 배경: 모바일 앱(클라우드) 세션에는 전역 `~/.claude/CLAUDE.md` 가 적용되지 않아 "확인 완료" 후 마무리 체인이 PR 생성에서 멈췄다. 전역 원문은 세션에서 확인 불가 → 사용자 승인으로 coding-agent-director 스킬의 Track·체인 정의를 출처로 반영.
+- 추가(`CLAUDE.md` "작업 흐름 — Track A / Track B"): Track A(로컬)·B(Preview) 단계와 확인 지점, `.env.local` 없으면 Track B 전환, Hypothesis/Branch Instruction 처리. 브랜치명 — 클라우드 강제 지정·생성 차단은 멈춤 사유가 아니라 세션 브랜치로 계속(보고에 지정명·실제명), 머지된 세션 브랜치는 최신 `origin/main` 으로 리셋, 원격 동명 브랜치는 force push 대신 보고. 마무리 체인 6단계 — "확인 완료" 한 마디로 커밋·푸시 → PR·CI → 스쿼시 머지·브랜치 삭제·main 동기화(원래 폴더 브랜치는 안 바꿈) → **머지 후 main CI 확인**(실패 시 자동 수정 없이 보고) → handoff main 반영 → 보고. 멈춤은 CI 실패·대체 수단 없는 권한 차단만.
+- 검증: 1차 PR CI 에서 E2E "설정 메뉴 목록"(`isolation.spec.ts` 2539·2549) 2건 실패 → 규칙대로 멈추고 보고. 문서만 바뀐 PR 이고 같은 앱 코드가 다른 실행에서 통과해 불안정 테스트로 판단. 체인 단계 추가 커밋의 새 CI(Lint·Unit·Build, E2E, Vercel) 통과, 머지 후 main push CI 통과.
+- PR #202 정정: 머지 커밋 `84669a0` 의 main push CI 가 같은 "설정 메뉴 목록" e2e 3건(2524·2539·2549)으로 실패했으나 당시 확인하지 않았다(다음 문서 커밋 `5f2cc2d` 는 통과). 이번 체인 4단계 추가의 계기.
+- 남은 확인: "설정 메뉴 목록" e2e 불안정(PR #201 추가분, CI 에서 하위 화면 → `/settings` 이동·카테고리 화면 문구 대기 시간 초과) 원인 진단 — 별도 Track A 후보. 테스트 skip 금지.

@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-> **마지막 업데이트: 2026-12-02 (PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
+> **마지막 업데이트: 2026-12-02 (PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
 
 ## 현재 단계
 커플(2인) 계정 전환 완료 + 파트너 표시용 닉네임 추가 단계 — 계정 없는 단일 워크스페이스에서
@@ -9,6 +9,8 @@
 그 외 유지보수 / 점진적 UX 개선, Capacitor 네이티브 앱은 여전히 `main` 미머지 상태로 보류 중.
 
 ## 현재 한 줄 요약
+**리포 CLAUDE.md 작업 흐름 규칙화(PR #203, 머지 `e5964c0`)**: Track A/B·마무리 체인(머지 후 main CI 확인 포함)·클라우드 강제 브랜치 예외를 리포 `CLAUDE.md` 에 반영 — 전역 지침 없는 클라우드·모바일 세션도 같은 흐름. 상세 CHANGELOG 2026-12-02.
+
 **설정 메뉴 첫 줄 sticky hover 수정(PR #202, 머지 `84669a0`)**: 다크모드 iOS 에서 설정 진입 시 첫 줄이 눌린 채 보이던 문제 — `.menuRow` 다크 hover 를 `(hover: hover)` 안으로 분리(SKILL.md §5-A 규칙 추가). Preview 실기기 확인 완료. 상세 CHANGELOG 2026-12-02.
 
 **설정 메뉴 목록 통일(PR #201, 머지 `d0045f6`, 마이그레이션 없음)**: 설정 항목을 카드 하나 안의 메뉴 목록(아이콘·제목·설명·chevron)으로 묶고, 캘린더 제목 문구를 `/settings/calendar-title` 하위 화면 편집으로 이동(목록 설명에 현재 값, 없으면 "설정 안 함"). 저장 시 토스트 후 `/settings` 로 replace 이동, 뒤로 가기는 저장 없음, 이 기기 저장·`markIntroSeen` 연동 유지. 하위 화면 부제에 적용 범위 표기(캘린더 = 이 기기에만, 카테고리 = 파트너와 함께). `CalendarTitlePrefixBlock` 삭제. lint·단위 421·build·e2e 121·CI 통과, Preview 사용자 확인 완료. 디자인 규칙은 SKILL.md §10-L.
@@ -88,6 +90,7 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 는 상세 → CHANGELOG 2026-07-29~2026-08-11.
 
 ## 브랜치 상태
+- `claude/settings-list-stuck-active-state-kmg1rt`(재사용) — PR #203 squash 머지(머지 커밋 `e5964c0`), 원격 브랜치 자동 삭제. #202 머지 뒤 `origin/main` 으로 리셋해 재사용(지정명 `chore/repo-claude-md-workflow` 는 클라우드 강제 브랜치 예외). PR CI·머지 후 main CI 통과
 - `claude/settings-list-stuck-active-state-kmg1rt` — PR #202 squash 머지(머지 커밋 `84669a0`), 원격 브랜치 자동 삭제, 문서용 worktree 제거. 지정명 `fix/settings-list-stuck-active-state` 는 권한 정책으로 생성 불가해 세션 브랜치 사용. lint·단위 421·build·Vercel 통과, Preview 실기기 사용자 확인 완료
 - `feat/couple-scoped-categories` — PR #199 squash 머지(머지 커밋 `cca4d82`), 원격·로컬 브랜치와 worktree 삭제. CI(Vercel 체크) 통과, lint·단위 372·build·e2e 99 통과. 원격 적용은 사용자가 직접(023), Preview 는 운영과 같은 Supabase 프로젝트임을 사용자가 확인한 뒤 목록·폼·위저드 확인 완료
 - `feat/card-menu-change-category` — PR #198 squash 머지(머지 커밋 `311ee27`), 원격 브랜치 자동 삭제, worktree 삭제. 1차 CI 는 e2e 별도 파일로 `e2eDbSpecGuard` 위반·스텁 충돌 → `isolation.spec.ts` 로 이동 후 CI(Lint·Unit·Build, E2E)·Vercel 통과
@@ -212,6 +215,8 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 - 현재 브랜치: `main` (PR #184 반영 기준. PR #128 머지 커밋 `238d3de`만 예외적으로 squash가 아닌 일반 머지)
 
 ## 진행 중 / 남은 작업
+
+- **E2E "설정 메뉴 목록" 불안정(261202)**: `e2e/db/isolation.spec.ts` 2524·2539·2549 가 CI 에서 간헐 실패(`84669a0` main push, PR #203 1차). 같은 코드가 다른 실행에서 통과. 원인 진단 필요(별도 Track A), skip 금지 → CHANGELOG 2026-12-02 PR #203
 
 **보류 작업 (261013 정리·261121 갱신, 우선순위 순 — 다음 세션이 놓치면 안 되는 것)**
 - **로컬 `.env.local`(261123 갱신)**: 회사 노트북은 `.env.local` 이 있고 서울 프로젝트(`zptouznrtacmjbcoikxw`, `sb_secret_` 키)로 교체 완료 — 로컬 로그인·조회 사용자 확인. 운영 DB 를 직접 쓰므로 로컬에서 등록·삭제하면 실제 데이터가 바뀐다. 개인 맥북 `.env.local` 은 시드니를 가리킬 수 있어 261129 시드니 정리(보류 26번) 때 함께 확인. (이전 기록 261120: 다른 작업 폴더에서 `.env.local` 이 없어 로컬 로그인 불가였음)

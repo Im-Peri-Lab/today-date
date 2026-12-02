@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-> **마지막 업데이트: 2026-12-02 (PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
+> **마지막 업데이트: 2026-12-02 (PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
 
 ## 현재 단계
 커플(2인) 계정 전환 완료 + 파트너 표시용 닉네임 추가 단계 — 계정 없는 단일 워크스페이스에서
@@ -9,6 +9,8 @@
 그 외 유지보수 / 점진적 UX 개선, Capacitor 네이티브 앱은 여전히 `main` 미머지 상태로 보류 중.
 
 ## 현재 한 줄 요약
+**"설정 메뉴 목록" e2e 간헐 실패 수정(PR #204, 머지 `c84544d`)**: 묶음이 `resetStub('solo')` 로 로그인 커플을 직접 준비 — 직전 묶음이 남긴 미들웨어 session_version 캐시(15초) 의존 제거. 테스트 코드만 변경. 상세 CHANGELOG 2026-12-02.
+
 **리포 CLAUDE.md 작업 흐름 규칙화(PR #203, 머지 `e5964c0`)**: Track A/B·마무리 체인(머지 후 main CI 확인 포함)·클라우드 강제 브랜치 예외를 리포 `CLAUDE.md` 에 반영 — 전역 지침 없는 클라우드·모바일 세션도 같은 흐름. 상세 CHANGELOG 2026-12-02.
 
 **설정 메뉴 첫 줄 sticky hover 수정(PR #202, 머지 `84669a0`)**: 다크모드 iOS 에서 설정 진입 시 첫 줄이 눌린 채 보이던 문제 — `.menuRow` 다크 hover 를 `(hover: hover)` 안으로 분리(SKILL.md §5-A 규칙 추가). Preview 실기기 확인 완료. 상세 CHANGELOG 2026-12-02.
@@ -90,6 +92,7 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 는 상세 → CHANGELOG 2026-07-29~2026-08-11.
 
 ## 브랜치 상태
+- `test/settings-menu-e2e-own-stub` — PR #204 squash 머지(머지 커밋 `c84544d`), 원격 브랜치 자동 삭제, 로컬 브랜치·worktree 삭제. PR CI·머지 후 main CI 통과
 - `claude/settings-list-stuck-active-state-kmg1rt`(재사용) — PR #203 squash 머지(머지 커밋 `e5964c0`), 원격 브랜치 자동 삭제. #202 머지 뒤 `origin/main` 으로 리셋해 재사용(지정명 `chore/repo-claude-md-workflow` 는 클라우드 강제 브랜치 예외). PR CI·머지 후 main CI 통과
 - `claude/settings-list-stuck-active-state-kmg1rt` — PR #202 squash 머지(머지 커밋 `84669a0`), 원격 브랜치 자동 삭제, 문서용 worktree 제거. 지정명 `fix/settings-list-stuck-active-state` 는 권한 정책으로 생성 불가해 세션 브랜치 사용. lint·단위 421·build·Vercel 통과, Preview 실기기 사용자 확인 완료
 - `feat/couple-scoped-categories` — PR #199 squash 머지(머지 커밋 `cca4d82`), 원격·로컬 브랜치와 worktree 삭제. CI(Vercel 체크) 통과, lint·단위 372·build·e2e 99 통과. 원격 적용은 사용자가 직접(023), Preview 는 운영과 같은 Supabase 프로젝트임을 사용자가 확인한 뒤 목록·폼·위저드 확인 완료
@@ -216,7 +219,9 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 
 ## 진행 중 / 남은 작업
 
-- **E2E "설정 메뉴 목록" 불안정(261202)**: `e2e/db/isolation.spec.ts` 2524·2539·2549 가 CI 에서 간헐 실패(`84669a0` main push, PR #203 1차). 같은 코드가 다른 실행에서 통과. 원인 진단 필요(별도 Track A), skip 금지 → CHANGELOG 2026-12-02 PR #203
+- ~~E2E "설정 메뉴 목록" 불안정(261202)~~ → **종결(PR #204)**: 묶음이 solo 시나리오를 직접 준비 → CHANGELOG 2026-12-02 PR #204
+- **E2E 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목에는 제안이 뜨지 않고, 최종 등록은 목록으로 간다" 간헐 실패(261202, 1회)**: 로컬 전체 e2e 6회 중 1회 실패 — 등록 클릭 뒤 `/list` 대신 `/activities/new` 잔류(`/lock` 아님), 시나리오 `twoCouples`·coupleA 로그인. trace 없음. **CI 에 Playwright trace artifact 업로드를 추가한 뒤 재발 시 진단**(현재 `ci.yml` 은 `test-results/` 를 올리지 않음)
+- **`e2e/inline-edit-actions.spec.ts` 스텁 공유 구조(261202, 관찰만)**: `chromium` 프로젝트에서 coupleA 로 로그인하며 자체 `resetStub` 이 없다. 스텁 서버를 db 스펙과 공유해, 다른 worker 가 동시에 `solo`/`empty` 로 리셋하면 coupleA 가 사라지는 구조. 실패 이력 없음 — 조치 없이 관찰
 
 **보류 작업 (261013 정리·261121 갱신, 우선순위 순 — 다음 세션이 놓치면 안 되는 것)**
 - **로컬 `.env.local`(261123 갱신)**: 회사 노트북은 `.env.local` 이 있고 서울 프로젝트(`zptouznrtacmjbcoikxw`, `sb_secret_` 키)로 교체 완료 — 로컬 로그인·조회 사용자 확인. 운영 DB 를 직접 쓰므로 로컬에서 등록·삭제하면 실제 데이터가 바뀐다. 개인 맥북 `.env.local` 은 시드니를 가리킬 수 있어 261129 시드니 정리(보류 26번) 때 함께 확인. (이전 기록 261120: 다른 작업 폴더에서 `.env.local` 이 없어 로컬 로그인 불가였음)

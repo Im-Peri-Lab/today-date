@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-02 (PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-02 (PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1732,3 +1732,12 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 검증: 1차 PR CI 에서 E2E "설정 메뉴 목록"(`isolation.spec.ts` 2539·2549) 2건 실패 → 규칙대로 멈추고 보고. 문서만 바뀐 PR 이고 같은 앱 코드가 다른 실행에서 통과해 불안정 테스트로 판단. 체인 단계 추가 커밋의 새 CI(Lint·Unit·Build, E2E, Vercel) 통과, 머지 후 main push CI 통과.
 - PR #202 정정: 머지 커밋 `84669a0` 의 main push CI 가 같은 "설정 메뉴 목록" e2e 3건(2524·2539·2549)으로 실패했으나 당시 확인하지 않았다(다음 문서 커밋 `5f2cc2d` 는 통과). 이번 체인 4단계 추가의 계기.
 - 남은 확인: "설정 메뉴 목록" e2e 불안정(PR #201 추가분, CI 에서 하위 화면 → `/settings` 이동·카테고리 화면 문구 대기 시간 초과) 원인 진단 — 별도 Track A 후보. 테스트 skip 금지.
+
+## 2026-12-02 — "설정 메뉴 목록" e2e 간헐 실패 수정 (PR #204, 머지 `c84544d`)
+
+- 증상: `e2e/db/isolation.spec.ts` "설정 메뉴 목록"(2504~) 이 CI 에서 간헐 실패(`84669a0` main push 3건, PR #203 1차 2건). 실패 시점 URL `/lock`, 한 건 실패 후 뒤 테스트·재시도까지 연쇄 실패.
+- 진단(read-only): 묶음에 자체 `resetStub` 이 없어 파일 공통 `twoCouples`(solo 커플 없음)에서 `loginAsSolo` 사용. 미들웨어 session_version 캐시(`sessionVersionCache.ts`, 15초 TTL, 프로세스 공유, 커플 부재 null 도 캐시)는 `resetStub` 으로 비워지지 않는다. CI 는 trace artifact 를 올리지 않아 로그만 비교 가능했다.
+- 가설 확인: main 에서 묶음 단독 실행 시 4건 모두 실패, trace 에서 `GET /settings/categories` → `307 /lock`.
+- 수정: 묶음에 `test.beforeEach(() => resetStub('solo'))`(테스트 코드만). 앱 코드·캐시·skip·재시도·타임아웃 변경 없음.
+- 검증: 단독 실행 4 실패 → 4 통과. 전체 e2e `--retries 0` 6회 중 5회 121 통과(4~6회차 연속), 2회차 별건 1건 실패(아래). 같은 패턴(시나리오에 없는 커플로 로그인) 정적 점검 — 수정 전 이 묶음 4건만, 수정 후 0건. lint·PR CI(Lint·Unit·Build, E2E, Vercel)·머지 후 main CI 통과.
+- 남은 확인(→ CURRENT_STATE 남은 작업): ① 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목에는 제안이 뜨지 않고, 최종 등록은 목록으로 간다" 로컬 1회 실패(`/activities/new` 잔류, `/lock` 아님, trace 없음) ② `inline-edit-actions.spec.ts` 스텁 공유 구조(관찰만).

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import {
+  getUncategorizedId,
+  isCategoryOwnedByCouple,
+  INVALID_CATEGORY_MESSAGE,
+} from '@/lib/data/categories'
 import { requireCoupleScope } from '@/lib/auth/coupleScope'
 import { orderByListRule, sortWishlistRows } from '@/lib/data/listOrder'
 import { todayKstIso } from '@/lib/date'
@@ -43,15 +48,6 @@ const listQuerySchema = z.object({
   location_type: z.enum(['indoor', 'outdoor']).optional(),
 })
 
-async function getDefaultCategoryId(supabase: ReturnType<typeof getSupabaseClient>) {
-  const { data } = await supabase
-    .from('activity_categories')
-    .select('id')
-    .eq('name', '미분류')
-    .single()
-  return data?.id ?? null
-}
-
 export async function GET(req: NextRequest) {
   try {
     const parsedQuery = listQuerySchema.safeParse(
@@ -67,7 +63,7 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseClient()
     let query = supabase
       .from('activities')
-      .select('*, category:activity_categories(id,name,icon,color)')
+      .select('*, category:activity_categories(id,name,icon,icon_key,color)')
       .eq('couple_id', scope.coupleId)
       .eq('status', status)
 
@@ -119,8 +115,13 @@ export async function POST(req: NextRequest) {
     // 스키마 동작에 의존해 보이지 않게 여기서 한 번 더 명시한다.
     const payload = { ...paired.data, couple_id: scope.coupleId }
 
-    if (!payload.category_id) {
-      payload.category_id = await getDefaultCategoryId(supabase)
+    // 카테고리는 이 커플 것만 허용한다 — 남의 커플 id 는 없는 id 와 같은 응답으로 거부.
+    if (payload.category_id) {
+      if (!(await isCategoryOwnedByCouple('activity_categories', payload.category_id, scope.coupleId))) {
+        return NextResponse.json({ error: INVALID_CATEGORY_MESSAGE }, { status: 400 })
+      }
+    } else {
+      payload.category_id = await getUncategorizedId('activity_categories', scope.coupleId)
     }
 
     // 빈 문자열 URL 처리
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await supabase
       .from('activities')
       .insert(payload)
-      .select('*, category:activity_categories(id,name,icon,color)')
+      .select('*, category:activity_categories(id,name,icon,icon_key,color)')
       .single()
 
     if (error) throw error

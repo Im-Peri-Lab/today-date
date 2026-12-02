@@ -79,7 +79,7 @@ export function CategoryChangeSheet({
                   )}
                 >
                   <span className="flex w-full min-w-0 items-center gap-2">
-                    <CategoryIcon name={cat.name} className="h-4 w-4 shrink-0" />
+                    <CategoryIcon name={cat.name} iconKey={cat.icon_key} className="h-4 w-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate text-left">{cat.name}</span>
                     {pending ? (
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" />

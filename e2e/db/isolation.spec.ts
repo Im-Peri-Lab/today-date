@@ -1400,9 +1400,9 @@ test.describe('계정 삭제 · SOLO 전체 삭제와 재가입', () => {
     expect(await stubRows('recommendations_log')).toHaveLength(0)
     expect(await stubRows('email_tokens')).toHaveLength(0)
 
-    // 카테고리는 전역 참조 데이터라 남아야 한다 — 커플 소유가 아니다(§ 012 주석).
-    expect(await stubRows('activity_categories')).toHaveLength(1)
-    expect(await stubRows('place_categories')).toHaveLength(1)
+    // 카테고리는 커플 소유(023)라 계정과 함께 지워진다.
+    expect(await stubRows('activity_categories')).toHaveLength(0)
+    expect(await stubRows('place_categories')).toHaveLength(0)
 
     // 세션이 실제로 파기됐다(로그아웃 상태).
     expect(await readSessionCookie(page)).toBeNull()
@@ -2043,6 +2043,7 @@ test.describe('카드 메뉴 · 카테고리 변경', () => {
     await resetStub('paired')
     await stubInsert('place_categories', {
       id: NEW_CAT.id,
+      couple_id: refs.soloCouple,
       name: NEW_CAT.name,
       icon: 'Utensils',
       color: '#f472b6',

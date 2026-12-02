@@ -21,6 +21,10 @@ const LOG_B = '44444444-4444-4444-8444-444444444444'
 const SELECTED_ID = '55555555-5555-4555-8555-555555555555'
 const ACT_CAT = '66666666-6666-4666-8666-666666666666'
 const PLC_CAT = '77777777-7777-4777-8777-777777777777'
+// 023 — 카테고리는 커플 소유. B 의 카테고리는 별도 id 다.
+const ACT_CAT_B = '88888888-8888-4888-8888-888888888888'
+const PLC_CAT_B = '99999999-9999-4999-8999-999999999999'
+const ACT_CUSTOM_A = 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaa1'
 
 let db: FakeDb
 let session: { authenticated: boolean; couple_id?: string }
@@ -49,12 +53,22 @@ import { POST as recommendActivity } from '@/app/api/recommend/activity/route'
 import { POST as recommendPlace } from '@/app/api/recommend/place/route'
 import { POST as selectRecommendation } from '@/app/api/recommend/select/route'
 import { GET as dashboardStats } from '@/app/api/dashboard/stats/route'
+import { GET as listActivityCategories } from '@/app/api/activity-categories/route'
+import { GET as listPlaceCategories } from '@/app/api/place-categories/route'
 
 /** 커플 A/B 가 각각 액티비티·다이닝·추천로그를 가진 상태. */
 function seed(): FakeDb {
   return {
-    activity_categories: [{ id: ACT_CAT, name: '미분류', icon: 'x', color: '#fff' }],
-    place_categories: [{ id: PLC_CAT, name: '미분류', icon: 'x', color: '#fff' }],
+    activity_categories: [
+      { id: ACT_CAT, couple_id: COUPLE_A, name: '미분류', system_key: 'uncategorized', icon: 'x', color: '#fff', sort_order: 10, is_hidden: false },
+      // 이름을 바꿔도 system_key 로 찾아야 한다 — A 의 일반 카테고리 하나.
+      { id: ACT_CUSTOM_A, couple_id: COUPLE_A, name: '레저', system_key: null, icon: 'x', color: '#fff', sort_order: 1, is_hidden: false },
+      { id: ACT_CAT_B, couple_id: COUPLE_B, name: '미분류', system_key: 'uncategorized', icon: 'x', color: '#fff', sort_order: 10, is_hidden: false },
+    ],
+    place_categories: [
+      { id: PLC_CAT, couple_id: COUPLE_A, name: '미분류', system_key: 'uncategorized', icon: 'x', color: '#fff', sort_order: 11, is_hidden: false },
+      { id: PLC_CAT_B, couple_id: COUPLE_B, name: '미분류', system_key: 'uncategorized', icon: 'x', color: '#fff', sort_order: 11, is_hidden: false },
+    ],
     activities: [
       {
         id: 'act-a-wish', couple_id: COUPLE_A, title: 'A의 한강 산책', status: 'wishlist',
@@ -69,7 +83,7 @@ function seed(): FakeDb {
       },
       {
         id: 'act-b-wish', couple_id: COUPLE_B, title: 'B의 비밀 캠핑', status: 'wishlist',
-        category_id: ACT_CAT, location_type: 'outdoor', duration_bucket: 'half',
+        category_id: ACT_CAT_B, location_type: 'outdoor', duration_bucket: 'half',
         time_of_day: 'any', memo: 'B의 비밀 메모', created_at: '2026-01-03T00:00:00Z',
       },
     ],
@@ -81,7 +95,7 @@ function seed(): FakeDb {
       },
       {
         id: 'plc-b-wish', couple_id: COUPLE_B, title: 'B의 비밀 스시집', status: 'wishlist',
-        area: '청담동', meal_times: ['dinner'], category_id: PLC_CAT,
+        area: '청담동', meal_times: ['dinner'], category_id: PLC_CAT_B,
         memo: 'B의 비밀 메모', created_at: '2026-01-02T00:00:00Z',
       },
     ],
@@ -518,5 +532,128 @@ describe('격리 · couple_id 없는 세션', () => {
 
   it('대시보드 집계는 401 이다', async () => {
     expect((await dashboardStats()).status).toBe(401)
+  })
+})
+
+// ──────────────────────────────────────────────
+// 8. 카테고리(023) — 커플 소유, 다른 커플의 category_id 는 거부
+// ──────────────────────────────────────────────
+describe('격리 · 카테고리', () => {
+  it('GET /api/activity-categories — A 세션에는 A 의 카테고리만 나온다', async () => {
+    const res = await listActivityCategories()
+    const { data } = await res.json()
+    expect(res.status).toBe(200)
+    expect(ids(data).sort()).toEqual([ACT_CAT, ACT_CUSTOM_A].sort())
+    expect(ids(data)).not.toContain(ACT_CAT_B)
+  })
+
+  it('GET /api/place-categories — B 세션에는 B 의 카테고리만 나온다', async () => {
+    asB()
+    const { data } = await (await listPlaceCategories()).json()
+    expect(ids(data)).toEqual([PLC_CAT_B])
+  })
+
+  it('카테고리 GET — 세션이 없으면 401 이고 목록을 주지 않는다', async () => {
+    session = { authenticated: false }
+    const a = await listActivityCategories()
+    const p = await listPlaceCategories()
+    expect(a.status).toBe(401)
+    expect(p.status).toBe(401)
+    expect((await a.json()).data).toBeUndefined()
+  })
+
+  it('POST /api/activities — B 의 category_id 는 400 이고 행이 만들어지지 않는다', async () => {
+    const before = db.activities.length
+    const res = await createActivity(
+      jsonReq('http://localhost/api/activities', 'POST', {
+        title: '남의 카테고리로 만들기',
+        category_id: ACT_CAT_B,
+        location_type: 'indoor',
+        duration_bucket: 'half',
+      })
+    )
+    expect(res.status).toBe(400)
+    expect(db.activities).toHaveLength(before)
+  })
+
+  it('POST /api/places — B 의 category_id 는 400 이고 행이 만들어지지 않는다', async () => {
+    const before = db.places.length
+    const res = await createPlace(
+      jsonReq('http://localhost/api/places', 'POST', {
+        title: '남의 카테고리로 만들기',
+        area: '망원동',
+        meal_times: ['lunch'],
+        category_id: PLC_CAT_B,
+      })
+    )
+    expect(res.status).toBe(400)
+    expect(db.places).toHaveLength(before)
+  })
+
+  it('PATCH /api/activities/[id] — 내 행을 B 의 카테고리로 바꾸려 하면 400 이고 값이 그대로다', async () => {
+    const res = await patchActivity(
+      jsonReq('http://localhost/api/activities/act-a-wish', 'PATCH', { category_id: ACT_CAT_B }),
+      params('act-a-wish')
+    )
+    expect(res.status).toBe(400)
+    expect(rowById('activities', 'act-a-wish')!.category_id).toBe(ACT_CAT)
+  })
+
+  it('PATCH /api/places/[id] — 내 행을 B 의 카테고리로 바꾸려 하면 400 이고 값이 그대로다', async () => {
+    const res = await patchPlace(
+      jsonReq('http://localhost/api/places/plc-a-wish', 'PATCH', { category_id: PLC_CAT_B }),
+      params('plc-a-wish')
+    )
+    expect(res.status).toBe(400)
+    expect(rowById('places', 'plc-a-wish')!.category_id).toBe(PLC_CAT)
+  })
+
+  it('없는 category_id 와 B 의 category_id 는 같은 응답이다(존재 여부 비노출)', async () => {
+    const body = (category_id: string) =>
+      jsonReq('http://localhost/api/activities/act-a-wish', 'PATCH', { category_id })
+    const other = await patchActivity(body(ACT_CAT_B), params('act-a-wish'))
+    const missing = await patchActivity(
+      body('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+      params('act-a-wish')
+    )
+    expect(other.status).toBe(missing.status)
+    expect(await other.json()).toEqual(await missing.json())
+  })
+
+  it('PATCH — 내 카테고리로 바꾸는 것은 성공한다', async () => {
+    const res = await patchActivity(
+      jsonReq('http://localhost/api/activities/act-a-wish', 'PATCH', { category_id: ACT_CUSTOM_A }),
+      params('act-a-wish')
+    )
+    expect(res.status).toBe(200)
+    expect(rowById('activities', 'act-a-wish')!.category_id).toBe(ACT_CUSTOM_A)
+  })
+
+  it('category_id 없이 만들면 내 커플의 미분류(system_key)로 채워진다', async () => {
+    asB()
+    const res = await createActivity(
+      jsonReq('http://localhost/api/activities', 'POST', {
+        title: 'B 의 기본 카테고리',
+        location_type: 'indoor',
+        duration_bucket: 'half',
+      })
+    )
+    const { data } = await res.json()
+    expect(res.status).toBe(201)
+    expect(data.category_id).toBe(ACT_CAT_B)
+  })
+
+  it('미분류는 이름이 아니라 system_key 로 찾는다', async () => {
+    // A 의 미분류 이름을 바꿔도 기본 카테고리 채움이 유지돼야 한다.
+    rowById('activity_categories', ACT_CAT)!.name = '기타'
+    const res = await createActivity(
+      jsonReq('http://localhost/api/activities', 'POST', {
+        title: '이름이 바뀐 미분류',
+        location_type: 'indoor',
+        duration_bucket: 'half',
+      })
+    )
+    const { data } = await res.json()
+    expect(data.category_id).toBe(ACT_CAT)
   })
 })

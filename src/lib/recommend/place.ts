@@ -31,7 +31,7 @@ export async function recommendPlaces(
 
   const { data, error } = await supabase
     .from('places')
-    .select('*, category:place_categories(id,name,icon,color)')
+    .select('*, category:place_categories(id,name,icon,icon_key,color)')
     .eq('couple_id', coupleId)
     .in('status', statuses)
   if (error) throw error

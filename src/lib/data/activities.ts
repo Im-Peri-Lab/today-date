@@ -9,7 +9,7 @@ export async function getActivityById(id: string, coupleId: string): Promise<Act
   const supabase = getSupabaseClient()
   const { data, error } = await supabase
     .from('activities')
-    .select('*, category:activity_categories(id,name,icon,color)')
+    .select('*, category:activity_categories(id,name,icon,icon_key,color)')
     .eq('id', id)
     .eq('couple_id', coupleId)
     .single()

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getPlaceById } from '@/lib/data/places'
 import { isRowOwnedByCouple } from '@/lib/data/ownership'
 import { getSupabaseClient } from '@/lib/supabase/client'
+import { isCategoryOwnedByCouple, INVALID_CATEGORY_MESSAGE } from '@/lib/data/categories'
 import { requireCoupleScope } from '@/lib/auth/coupleScope'
 import { readJsonBody, zodErrorResponse } from '@/lib/api/validation'
 import {
@@ -78,13 +79,20 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
     // 소유권 사전 확인 — couple_id 조건만으로는 0건 변경이 성공으로 응답된다.
     if (!(await isRowOwnedByCouple('places', id, scope.coupleId))) return NOT_FOUND()
 
+    // 카테고리를 바꾸는 요청이면 이 커플 것인지 확인한다(null=카테고리 해제는 통과).
+    if (payload.category_id) {
+      if (!(await isCategoryOwnedByCouple('place_categories', payload.category_id, scope.coupleId))) {
+        return NextResponse.json({ error: INVALID_CATEGORY_MESSAGE }, { status: 400 })
+      }
+    }
+
     const supabase = getSupabaseClient()
     const { data, error } = await supabase
       .from('places')
       .update(payload)
       .eq('id', id)
       .eq('couple_id', scope.coupleId)
-      .select('*, category:place_categories(id,name,icon,color)')
+      .select('*, category:place_categories(id,name,icon,icon_key,color)')
       .single()
 
     if (error) return NOT_FOUND()

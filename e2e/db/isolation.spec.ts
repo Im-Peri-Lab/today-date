@@ -2500,3 +2500,55 @@ test.describe('카테고리 관리 · 커플 분리', () => {
     expect(actB1?.category_id).toBe(refs.actCategoryB)
   })
 })
+
+test.describe('설정 메뉴 목록', () => {
+  const PREFIX_KEY = 'today-date:calendar-title-prefix'
+  const SEEN_KEY = 'today-date:calendar-prefix-intro-seen'
+  const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+
+  test('한 카드 안 메뉴 줄 — 캘린더 제목 문구는 현재 값(없으면 "설정 안 함")을 보이고 하위 화면으로 간다', async ({ page }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    const calRow = page.getByRole('link', { name: /캘린더 제목 문구/ })
+    await expect(calRow).toContainText('설정 안 함')
+    await expect(page.getByRole('link', { name: /카테고리 관리/ })).toBeVisible()
+    // 두 줄이 같은 카드(li 두 개) 안에 있다
+    await expect(page.locator('main ul > li')).toHaveCount(2)
+
+    await calRow.click()
+    await expect(page).toHaveURL(/\/settings\/calendar-title$/)
+    await expect(page.getByRole('heading', { name: '캘린더 제목 문구' })).toBeVisible()
+    await expect(page.getByText('이 기기에만').first()).toBeVisible()
+  })
+
+  test('저장하면 토스트 후 설정으로 돌아가 목록 값이 바뀌고, 첫 안내는 다시 뜨지 않는 상태가 된다', async ({ page }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings/calendar-title')
+    await page.getByRole('textbox', { name: '캘린더 제목 문구' }).fill('[데이트] ')
+    await page.getByRole('button', { name: '저장' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByText('수정되었습니다!')).toBeVisible()
+    await expect(page.getByRole('link', { name: /캘린더 제목 문구/ })).toContainText('[데이트]')
+    expect(await stored(page, PREFIX_KEY)).toBe('[데이트] ')
+    expect(await stored(page, SEEN_KEY)).toBe('1')
+    // 다시 들어오면 저장값이 입력에 채워져 있다
+    await page.getByRole('link', { name: /캘린더 제목 문구/ }).click()
+    await expect(page.getByRole('textbox', { name: '캘린더 제목 문구' })).toHaveValue('[데이트] ')
+  })
+
+  test('뒤로 가기(설정으로)는 저장 없이 돌아간다', async ({ page }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings/calendar-title')
+    await page.getByRole('textbox', { name: '캘린더 제목 문구' }).fill('저장 안 함')
+    await page.getByRole('link', { name: '설정으로' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('link', { name: /캘린더 제목 문구/ })).toContainText('설정 안 함')
+    expect(await stored(page, PREFIX_KEY)).toBeNull()
+  })
+
+  test('카테고리 하위 화면 안내에 적용 범위가 보인다', async ({ page }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings/categories')
+    await expect(page.getByText('파트너와 함께')).toBeVisible()
+  })
+})

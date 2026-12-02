@@ -24,11 +24,11 @@ interface CalendarTitlePrefixDialogProps {
 }
 
 /**
- * 첫 캘린더 추가 직전에 한 번 뜨는 머리말 안내. 버튼은 /settings 인라인 편집과 같은 "취소 · 저장"
+ * 첫 캘린더 추가 직전에 한 번 뜨는 머리말 안내. 버튼은 "취소 · 저장"
  * (우측 정렬, 취소 → 저장 순서, 기기 저장이라 "저장 중..." 없음). 버튼은 **문구를 저장할지 말지**만 정하고
  * 캘린더 추가는 어느 쪽이든 이어서 진행한다(useCalendarAdd) — 저장이면 그 문구로, 취소면 문구 없이.
  * X·Esc·바깥 탭은 취소와 같다. 입력 중인 값은 이 다이얼로그가 따로 들고 있다가 저장할 때만 반영한다.
- * 어떻게 끝나든 "이미 봤음"을 남겨 다시 띄우지 않는다. 이후 변경은 설정 화면(/settings)에서 한다.
+ * 어떻게 끝나든 "이미 봤음"을 남겨 다시 띄우지 않는다. 이후 변경은 설정 > 캘린더 제목 문구(/settings/calendar-title)에서 한다.
  */
 export function CalendarTitlePrefixDialog({ open, onResolve }: CalendarTitlePrefixDialogProps) {
   const { setPrefix, markIntroSeen } = useCalendarTitlePrefix()
@@ -79,7 +79,7 @@ export function CalendarTitlePrefixDialog({ open, onResolve }: CalendarTitlePref
           />
         </div>
 
-        {/* /settings 인라인 편집과 같은 액션 — 우측 정렬, 취소 → 저장 */}
+        {/* 우측 정렬, 취소 → 저장 */}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={cancel} className="h-9 px-4 transition-colors">
             취소

@@ -4,11 +4,22 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import { useDialogHistory } from "@/hooks/useDialogHistory"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import styles from "../screens.module.css"
 
+/**
+ * 모든 다이얼로그·바텀시트의 공용 루트. 열린 동안 history 항목을 하나 유지해 뒤로가기(Android
+ * 버튼·제스처, iOS 스와이프) 1회에 이 다이얼로그만 닫는다(src/hooks/useDialogHistory.ts).
+ * 뒤로가기 닫힘은 소비처의 onOpenChange(false) 로 전달되므로 저장 중 잠금 등 기존 가드가 그대로 적용된다.
+ */
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+  const { open = false, onOpenChange } = props
+  useDialogHistory(open, () => {
+    // 소비처는 첫 인자(open)만 사용한다. Base UI 이벤트 상세는 뒤로가기에 대응하는 값이 없어 비워 둔다.
+    onOpenChange?.(false, undefined as unknown as DialogPrimitive.Root.ChangeEventDetails)
+  })
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 

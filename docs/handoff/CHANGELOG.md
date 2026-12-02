@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-01 (PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-02 (PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1715,3 +1715,12 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 문서: today-date-design SKILL.md §10-L 에 설정 메뉴 목록·하위 화면 패턴과 카테고리 관리 줄 패턴(PR #200 — GripVertical 손잡이, 18px 아이콘·36px 버튼, 숨김 40%·EyeOff faint, 휴지통 중립+누름 destructive 소프트, 밑줄 인라인 편집 16px) 기록.
 - 남은 확인: PR #200 드래그 정렬은 PC·iOS 만 사용자 확인, Android 실기기 미확인.
 
+## 2026-12-02 — 설정 메뉴 첫 줄 sticky hover 수정 (PR #202, 머지 `84669a0`)
+
+- 증상: 실기기(iOS)에서 홈 → 메뉴 → 설정 진입 시 탭하지 않은 첫 줄(캘린더 제목 문구)이 눌린 배경으로 보임.
+- 원인(가설 1 sticky hover 확정): `.menuRow` 다크 블록이 `:hover` 를 `:active`·`:focus-visible` 과 한 셀렉터로 묶어 `@media (hover: hover)` 가드 밖에 있었다. 홈 메뉴 "설정" 탭 좌표에 렌더된 첫 줄에 iOS sticky `:hover` 가 남아 칠해짐. 라이트는 이미 가드돼 다크모드에서만 재현. 가설 2(포커스)는 해당 없음 — `:focus` 스타일·포커스 이동 코드 없음, Next 라우트 포커스 대상은 포커스 불가 `<main>`.
+- 수정: 다크 hover 를 `@media (hover: hover) and (prefers-color-scheme: dark)` 로 분리. `:active`(0ms 눌림)·`:focus-visible` 유지. 같은 패턴 점검: `.statRow` 이미 가드, `.catRow` hover 없음 → 추가 수정 없음.
+- 문서: SKILL.md §5-A sticky hover 방어에 "다크 오버라이드에서도 `:hover` 분리" 규칙 추가, §10-L 메뉴 줄 상태 설명 보강.
+- 검증: Playwright iPhone 13 에뮬레이션 + CDP 로 sticky `:hover` 강제 → 수정 전 다크에서 첫 줄 칠해짐, 수정 후 없음, `:active`·키보드 focus-visible·데스크톱 hover 유지. lint·단위 421·build 통과, 빌드 CSS 가드 유지 확인, Vercel 체크 통과, Preview 다크 iPhone 실기기 사용자 확인 완료.
+- 운영 메모: 지정 브랜치명 `fix/settings-list-stuck-active-state` 생성이 권한 정책에 막혀 세션 브랜치 `claude/settings-list-stuck-active-state-kmg1rt` 로 진행. 원격 브랜치는 머지 시 자동 삭제.
+- 남은 확인: 없음. 범위 밖 참고 — 리스트 행이 아닌 `.textLink`·`.backLink`·`.tab`·`.chipActive`·`.optionActive`·`.dateClear`·`.fab` 의 `:hover` 도 `(hover: hover)` 가드 밖(별도 트랙 후보).

@@ -19,45 +19,64 @@ export const SESSION_VERSION_TTL_MS = 15_000
 /** 커플 수만큼만 쌓이지만 상한을 둔다 — 넘으면 만료된 항목부터 정리하고, 그래도 넘치면 비운다. */
 const MAX_ENTRIES = 1000
 
-type Entry = { couple: CoupleRow | null; expiresAt: number }
+/** loadedAt = 이 행을 DB 에서 읽은 시각. 쿠키 확인 창(§ sessionCheckWindow.ts)의 기준 시각이 된다. */
+type Entry = { couple: CoupleRow | null; loadedAt: number; expiresAt: number }
 
 const cache = new Map<string, Entry>()
 
 export type CoupleLoader = (coupleId: string) => Promise<CoupleRow | null>
 
-function remember(coupleId: string, couple: CoupleRow | null, now: number) {
+function remember(coupleId: string, couple: CoupleRow | null, now: number): Entry {
   if (cache.size >= MAX_ENTRIES) {
     cache.forEach((entry, key) => {
       if (entry.expiresAt <= now) cache.delete(key)
     })
     if (cache.size >= MAX_ENTRIES) cache.clear()
   }
-  cache.set(coupleId, { couple, expiresAt: now + SESSION_VERSION_TTL_MS })
+  const entry = { couple, loadedAt: now, expiresAt: now + SESSION_VERSION_TTL_MS }
+  cache.set(coupleId, entry)
+  return entry
 }
+
+/**
+ * 판정 결과와 그 판정의 근거가 된 DB 조회 시각.
+ * checkedAt 은 캐시 적중이면 그 항목을 DB 에서 읽은 시각이지 지금이 아니다 —
+ * 미들웨어가 이 값을 쿠키에 기억하므로, "마지막 DB 확인 후 N분"이 캐시 때문에 늘어나지 않는다.
+ */
+export type SessionVersionCheck = { current: boolean; checkedAt: number }
 
 /**
  * 세션 쿠키의 sessionVersion 이 현재 커플의 session_version 과 일치하는가.
  * 커플 행이 없으면 false(기존과 동일). DB 조회가 실패하면 예외를 그대로 던진다.
  */
-export async function isSessionVersionCurrent(
+export async function checkSessionVersion(
   coupleId: string,
   sessionVersion: number,
   deps: { load?: CoupleLoader; now?: () => number } = {}
-): Promise<boolean> {
+): Promise<SessionVersionCheck> {
   const load = deps.load ?? getCoupleById
   const now = deps.now ?? Date.now
 
   const hit = cache.get(coupleId)
   if (hit && hit.expiresAt > now()) {
     // 일치하면 DB 없이 통과. 커플 부재(null)도 TTL 동안 그대로 "무효"로 유지한다.
-    if (hit.couple === null) return false
-    if (hit.couple.session_version === sessionVersion) return true
+    if (hit.couple === null) return { current: false, checkedAt: hit.loadedAt }
+    if (hit.couple.session_version === sessionVersion) return { current: true, checkedAt: hit.loadedAt }
     // 불일치: 캐시가 낡았을 수 있으므로(재설정 직후 새로 발급된 쿠키) 아래에서 DB 로 재확인한다.
   }
 
   const couple = await load(coupleId)
-  remember(coupleId, couple, now())
-  return !!couple && couple.session_version === sessionVersion
+  const entry = remember(coupleId, couple, now())
+  return { current: !!couple && couple.session_version === sessionVersion, checkedAt: entry.loadedAt }
+}
+
+/** checkSessionVersion 의 판정만. DB 조회가 실패하면 예외를 그대로 던진다. */
+export async function isSessionVersionCurrent(
+  coupleId: string,
+  sessionVersion: number,
+  deps: { load?: CoupleLoader; now?: () => number } = {}
+): Promise<boolean> {
+  return (await checkSessionVersion(coupleId, sessionVersion, deps)).current
 }
 
 /** 테스트용. */

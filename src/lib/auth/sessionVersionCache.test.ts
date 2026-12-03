@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CoupleRow } from '@/lib/auth/couple'
 import {
   SESSION_VERSION_TTL_MS,
+  checkSessionVersion,
   clearSessionVersionCache,
   isSessionVersionCurrent,
 } from './sessionVersionCache'
@@ -83,6 +84,19 @@ describe('isSessionVersionCurrent', () => {
     const load = vi.fn().mockImplementation(async (id: string) => ({ ...couple(id === 'a' ? 1 : 2), id }))
     expect(await isSessionVersionCurrent('a', 1, { load, now })).toBe(true)
     expect(await isSessionVersionCurrent('b', 1, { load, now })).toBe(false)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('checkedAt 은 판정의 근거가 된 DB 조회 시각이다(캐시 적중이면 조회 당시 시각)', async () => {
+    const load = vi.fn().mockResolvedValue(couple(1))
+    const first = await checkSessionVersion('c1', 1, { load, now })
+    expect(first).toEqual({ current: true, checkedAt: 1_000_000 })
+    t += 10_000
+    const cached = await checkSessionVersion('c1', 1, { load, now })
+    expect(cached).toEqual({ current: true, checkedAt: 1_000_000 })
+    t += SESSION_VERSION_TTL_MS
+    const reloaded = await checkSessionVersion('c1', 1, { load, now })
+    expect(reloaded).toEqual({ current: true, checkedAt: t })
     expect(load).toHaveBeenCalledTimes(2)
   })
 })

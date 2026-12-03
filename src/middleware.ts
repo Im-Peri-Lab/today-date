@@ -1,9 +1,8 @@
-export const runtime = 'nodejs'
-
 import { NextRequest, NextResponse } from 'next/server'
 import { unsealData } from 'iron-session'
 import { getWorkspaceStatus, WorkspaceState } from '@/lib/auth/couple'
-import { isSessionVersionCurrent } from '@/lib/auth/sessionVersionCache'
+import { checkSessionVersion, type SessionVersionCheck } from '@/lib/auth/sessionVersionCache'
+import { isWithinCheckWindow, resealWithCheckedAt } from '@/lib/auth/sessionCheckWindow'
 import { sessionOptions, SessionData } from '@/lib/auth/session'
 import { APP_READY_COOKIE } from '@/lib/auth/appReady'
 
@@ -16,6 +15,17 @@ const SETUP_PREFIXES = ['/setup', '/api/auth/setup']
 // 세션도 없으므로 반드시 인증 전에 열려야 한다. 토큰 검증과 수락 처리는 그 라우트
 // 핸들러가 직접 한다(src/app/invite/route.ts) — 미들웨어는 통과만 시킨다.
 const OPEN_PREFIXES = ['/lock', '/forgot', '/reset', '/invite', '/api/auth/']
+
+const SESSION_COOKIE = 'today-date-session'
+
+/**
+ * 확인 시각을 갱신(재봉인·Set-Cookie)해도 되는 요청. 세션 쿠키를 스스로 바꾸는 라우트
+ * (DELETE /api/account 의 session.destroy 등)는 GET 이 아니므로, 미들웨어의 Set-Cookie 가
+ * 그 응답의 쿠키 삭제와 겹쳐 세션을 되살리는 일이 없다.
+ */
+function canRefreshCheckedAt(method: string) {
+  return method === 'GET' || method === 'HEAD'
+}
 
 /**
  * 세션을 신뢰할 수 없을 때: API 는 401, 화면은 /lock 으로 보내고 쿠키를 지운다.
@@ -30,7 +40,7 @@ function expireSession(req: NextRequest, pathname: string, message: string) {
   const res = pathname.startsWith('/api/')
     ? NextResponse.json({ error: message }, { status: 401 })
     : NextResponse.redirect(new URL('/lock', req.url))
-  res.cookies.delete('today-date-session')
+  res.cookies.delete(SESSION_COOKIE)
   res.cookies.delete(APP_READY_COOKIE)
   return res
 }
@@ -100,7 +110,7 @@ export async function middleware(req: NextRequest) {
   // 커플 단위이고 데이터도 커플 단위로 공유되므로, 세션이 유효하면 두 파트너는 완전히
   // 동등하다. 파트너를 구분해야 하는 유일한 지점은 초대 수락 직후의 첫 세션 발급이며,
   // 그건 미들웨어가 아니라 /api/auth/unlock 이 pending-user 쿠키로 처리한다.
-  const rawCookie = req.cookies.get('today-date-session')?.value
+  const rawCookie = req.cookies.get(SESSION_COOKIE)?.value
 
   if (!rawCookie) {
     return pathname.startsWith('/api/')
@@ -127,18 +137,51 @@ export async function middleware(req: NextRequest) {
 
     // session_version 검증 (패스코드 리셋 후 세션 무효화)
     if (session.sessionVersion !== undefined) {
-      let versionCurrent = true
+      // 마지막 DB 확인 후 창(5분) 안이면 DB 를 건너뛴다(§ lib/auth/sessionCheckWindow.ts).
+      // 확인 시각은 봉인 쿠키 안에 있으므로 위조할 수 없다.
+      if (isWithinCheckWindow(session.sessionCheckedAt, Date.now())) {
+        return NextResponse.next()
+      }
+
+      let check: SessionVersionCheck | null = null
       try {
         // 15초 TTL 인메모리 캐시를 거친다(§ lib/auth/sessionVersionCache.ts).
         // 커플 행이 사라졌거나 버전이 다르면 false — 그 세션은 무효다.
-        versionCurrent = await isSessionVersionCurrent(session.couple_id, session.sessionVersion)
+        check = await checkSessionVersion(session.couple_id, session.sessionVersion)
       } catch {
         // 조회 자체가 실패한 것은 세션이 무효라는 근거가 아니다 —
         // 일시적 DB 장애로 로그인된 기기가 전부 튕기지 않도록 통과시킨다(전환 이전과 동일).
+        // 확인 시각은 갱신하지 않는다 — 다음 요청에서 다시 DB 로 확인한다.
       }
-      if (!versionCurrent) {
+      if (check && !check.current) {
         return expireSession(req, pathname, '세션이 만료되었습니다.')
       }
+
+      const res = NextResponse.next()
+      if (check && canRefreshCheckedAt(req.method)) {
+        try {
+          const resealed = await resealWithCheckedAt(
+            session,
+            rawCookie,
+            check.checkedAt,
+            sessionOptions.password as string,
+            Date.now()
+          )
+          if (resealed) {
+            res.cookies.set(SESSION_COOKIE, resealed.value, {
+              httpOnly: true,
+              secure: true,
+              sameSite: 'lax',
+              path: '/',
+              ...sessionOptions.cookieOptions,
+              maxAge: resealed.maxAge,
+            })
+          }
+        } catch {
+          // 재봉인 실패는 이번 요청의 인증 판정과 무관하다 — 쿠키를 그대로 두고 통과(다음 요청에서 DB 확인).
+        }
+      }
+      return res
     }
 
     return NextResponse.next()

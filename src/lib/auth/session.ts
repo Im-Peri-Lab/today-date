@@ -16,6 +16,12 @@ export interface SessionData {
    */
   user_id: string
   couple_id: string
+  /**
+   * 미들웨어가 마지막으로 DB 에서 session_version 일치를 확인한 시각(ms).
+   * 이 시각부터 SESSION_CHECK_WINDOW_MS 안이면 미들웨어가 DB 조회를 건너뛴다
+   * (§ lib/auth/sessionCheckWindow.ts). 없으면 다음 요청에서 DB 로 확인한다.
+   */
+  sessionCheckedAt?: number
 }
 
 export const sessionOptions: SessionOptions = {

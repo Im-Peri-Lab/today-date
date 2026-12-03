@@ -1742,7 +1742,8 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 검증: 단독 실행 4 실패 → 4 통과. 전체 e2e `--retries 0` 6회 중 5회 121 통과(4~6회차 연속), 2회차 별건 1건 실패(아래). 같은 패턴(시나리오에 없는 커플로 로그인) 정적 점검 — 수정 전 이 묶음 4건만, 수정 후 0건. lint·PR CI(Lint·Unit·Build, E2E, Vercel)·머지 후 main CI 통과.
 - 남은 확인(→ CURRENT_STATE 남은 작업): ① 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목에는 제안이 뜨지 않고, 최종 등록은 목록으로 간다" 로컬 1회 실패(`/activities/new` 잔류, `/lock` 아님, trace 없음) ② `inline-edit-actions.spec.ts` 스텁 공유 구조(관찰만).
 
-## 2026-12-03 — 시드니 Supabase 정리 종결 + 미들웨어 SIN 경유 보류 등록 (문서만)
+## 2026-12-03 — 시드니 Supabase 정리 종결 + 미들웨어 SIN 경유 보류 등록 (PR #205, 머지 `38c2a54`, 문서만)
 
 - 보류 26 종결: 2026-12-02 시드니 Supabase 프로젝트 `xxqfiipzljkjstkgtawj` 삭제, 2026-12-03 로컬 dump(`.migration/`)·`.env.migration` 삭제 완료, keep-alive 는 서울로 전환. PR #184 롤백 경로 소멸. PROJECT_CONTEXT §2 시드니 보관 문구 정리.
 - 보류 27 신규: 프로덕션에서 미들웨어(엣지) → Supabase 요청이 싱가포르(SIN) 경유로 들어가 조회 1회당 약 110~270ms. `app-ready` 없는 기기와 session_version 캐시 미스 시 영향. 대응 방향 미결정(261203 디렉터 측정).
+- 검증: PR CI(Lint·Unit·Build, E2E, Vercel) 통과 후 스쿼시 머지, 작업 브랜치 원격·로컬 삭제. 남은 확인: 개인 맥북 `.env.local` 이 시드니를 가리키는지(CURRENT_STATE 남은 작업 `.env.local` 항목) 미확인.

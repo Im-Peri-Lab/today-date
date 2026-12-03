@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-03 (시드니 정리 종결·미들웨어 SIN 경유 보류 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-03 (PR #206 세션 확인 5분 쿠키 창·보류 27 해소, 시드니 정리 종결·미들웨어 SIN 경유 보류 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1747,3 +1747,15 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 보류 26 종결: 2026-12-02 시드니 Supabase 프로젝트 `xxqfiipzljkjstkgtawj` 삭제, 2026-12-03 로컬 dump(`.migration/`)·`.env.migration` 삭제 완료, keep-alive 는 서울로 전환. PR #184 롤백 경로 소멸. PROJECT_CONTEXT §2 시드니 보관 문구 정리.
 - 보류 27 신규: 프로덕션에서 미들웨어(엣지) → Supabase 요청이 싱가포르(SIN) 경유로 들어가 조회 1회당 약 110~270ms. `app-ready` 없는 기기와 session_version 캐시 미스 시 영향. 대응 방향 미결정(261203 디렉터 측정).
 - 검증: PR CI(Lint·Unit·Build, E2E, Vercel) 통과 후 스쿼시 머지, 작업 브랜치 원격·로컬 삭제. 남은 확인: 개인 맥북 `.env.local` 이 시드니를 가리키는지(CURRENT_STATE 남은 작업 `.env.local` 항목) 미확인.
+
+## 2026-12-03 — 세션 확인 5분 쿠키 창 (PR #206, 보류 27 해소)
+
+- 배경(보류 27): 미들웨어는 엣지에서 돌고(Next 14 는 미들웨어를 항상 Edge 로 빌드 — `next/dist/build/entries.js` `runDependingOnPageType`), session_version 확인의 15초 캐시는 인스턴스 메모리라 새 엣지 인스턴스마다 비어 있었다. 그 조회가 SIN·SJC 경유로 중앙값 336ms·p90 1120ms(서울 Supabase 로그 최근 24h, 21건) — 한동안 안 쓰다 연 첫 이동이 0.3~1초 느렸다.
+- 변경: `src/lib/auth/sessionCheckWindow.ts` 신규. 세션(iron-session 봉인)에 `sessionCheckedAt`(마지막으로 DB 에서 일치를 확인한 시각)을 두고, 미들웨어는 그 시각부터 `SESSION_CHECK_WINDOW_MS`(5분, 상수 하나) 안이면 DB 를 건너뛴다. 창이 지나면 기존대로 확인(15초 메모리 캐시 경유)하고, 일치하면 확인 시각만 바꿔 재봉인한다. `sessionVersionCache.checkSessionVersion` 이 판정과 함께 근거 DB 조회 시각을 돌려주며(캐시 적중이면 조회 당시 시각), 쿠키에는 그 값을 넣는다 — "마지막 DB 확인 후 5분"이 캐시 때문에 늘어나지 않는다.
+- 안전 장치: 확인 시각은 봉인 안에만 있다(비서명 쿠키 없음). 재봉인 TTL = 원래 봉인에 박힌 만료까지 남은 시간 − 1초, 쿠키 Max-Age = 그 − 60초 → 세션 만료가 재봉인으로 늘어나지 않는다. 재봉인은 GET·HEAD 에서만(DELETE `/api/account` 의 세션 파기와 Set-Cookie 가 겹치지 않게). 불일치는 기존대로 만료, 조회 실패는 기존대로 fail-open 이고 시각은 갱신하지 않는다. 미래 시각(시계 어긋남)은 창 밖으로 본다.
+- 의도된 트레이드오프: 패스코드 재설정·계정 삭제 후 다른 기기의 옛 세션이 최대 5분 유효(기존 인스턴스당 최대 15초).
+- 효과 없던 미들웨어 `export const runtime = 'nodejs'` 제거(제거 후에도 빌드 산출물은 동일하게 Edge 번들).
+- 검증: lint, 단위 테스트 439개(신규 — 5분 경계·이어지는 5분 0회·불일치·조회 실패·재봉인 필드 보존·만료 미연장·쿠키 Max-Age 상한·비 GET·미래 시각·위조 쿠키), build, e2e 121, PR CI(Lint·Unit·Build, E2E, Vercel) 통과 후 스쿼시 머지. 디렉터 Preview 실측: 5분 내 미들웨어 Supabase 조회 0회, 5분 경과 후 1회.
+- 함께 해소: 개인 맥북 `.env.local` 시드니 참조 확인(PR #205 남은 확인) — 261203 확인 결과 `.env.local` 없음(`.env.local.example` 만 존재), 로컬 env 파일 어디에도 시드니 참조 없음.
+- 신규 보류 28: 유휴 후 첫 요청 콜드스타트 약 2.6초(서버 함수 + Supabase Free 연결, 디렉터 실측 261203) — 대응 미결정.
+- 남은 확인: 프로덕션 반영 후 서울 Supabase 로그에서 "Vercel Edge Functions" 의 couples id 조회 건수 감소 확인.

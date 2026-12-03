@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-> **마지막 업데이트: 2026-12-02 (PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
+> **마지막 업데이트: 2026-12-03 (보류 26 시드니 정리 종결·보류 27 미들웨어 SIN 경유 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #201 설정 메뉴 목록 통일 반영, PR #200 카테고리 관리 화면 반영, PR #199 카테고리 커플 소유 전환(023) 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 액티비티 카테고리 오락 추가(022) 반영, PR #196 홈 타이틀 새로고침 반영, PR #134~#194 반영, 보류 12 프로덕션 재측정 종결, Sentry 연동(보류 18) 완료, 사용자 실기기 확인 결과 261121·261122 반영, 261123 Capacitor 보류 결정·로컬 env 서울 전환)**
 
 ## 현재 단계
 커플(2인) 계정 전환 완료 + 파트너 표시용 닉네임 추가 단계 — 계정 없는 단일 워크스페이스에서
@@ -36,7 +36,7 @@
 서울 `ap-northeast-2`(`zptouznrtacmjbcoikxw`)로 dump→restore(마이그레이션 재실행 없음, id·`session_version` 보존 → 기존
 세션 유지), 함수 리전 `syd1`→`icn1`. 컷오버 직전 재적재 후 행 수·내용 md5·RLS·제약·인덱스·트리거·GRANT 144항목 시드니와
 일치. Preview 실측 TTFB 함수 경로 약 1/3~1/5(unlock 269→72ms). 절차·롤백 → CHANGELOG 2026-11-22 v2,
-스크립트 `scripts/region-migration/`. 시드니 프로젝트·dump·`.env.migration` 은 261129 삭제 예정(보류 26번).
+스크립트 `scripts/region-migration/`. 시드니 프로젝트(261202)·dump·`.env.migration`(261203) 삭제 완료(보류 26번).
 
 이전 배치(PR #183):
 **탭 눌림 피드백 + 위저드 선택 전환 지연(신규, 261122, PR #183)**: 탭 카드(`.cardInteractive` 0.98)·유틸 아이콘
@@ -214,7 +214,7 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
 - 플랫폼: Vercel
 - URL: `https://today-date-seven.vercel.app`
 - 함수 리전: `icn1`(`vercel.json`, PR #184 — 이전 `syd1`/PR #152). 미들웨어는 엣지 실행이라 이 설정과 무관
-- DB: Supabase `zptouznrtacmjbcoikxw` 서울 `ap-northeast-2`(261122 컷오버, Vercel Production·Preview 환경변수 모두 서울). 이전 시드니 `xxqfiipzljkjstkgtawj` 는 롤백용으로 261129 까지 보관(보류 26번)
+- DB: Supabase `zptouznrtacmjbcoikxw` 서울 `ap-northeast-2`(261122 컷오버, Vercel Production·Preview 환경변수 모두 서울). 이전 시드니 `xxqfiipzljkjstkgtawj` 는 261202 삭제(보류 26번 완료)
 - 현재 브랜치: `main` (PR #184 반영 기준. PR #128 머지 커밋 `238d3de`만 예외적으로 squash가 아닌 일반 머지)
 
 ## 진행 중 / 남은 작업
@@ -257,7 +257,8 @@ PROJECT_CONTEXT §5(인증 F-01)·§20.
     → 확인 후 PROJECT_CONTEXT §20 의 PR #173 설명('\u200B 덕분에 문구가 사라졌다')을 실기기 결과에 맞게 정리(Android 12+ WebAPK 로딩 화면에 원래 제목이 없는지, '홈 화면에 추가' 바로가기 방식에서는 제목이 나오는지 함께 기록)
 24. **선택·컨트롤 눌림 피드백 완료(PR #186, 261122)** — 폼 선택 옵션, 목록 탭·필터 토글·초기화, 날짜/시간 지우기(0.97)는 사용자 iPhone 확인 완료. 홈 파트너 안내 링크(0.98)는 SOLO 상태에서만 노출되어 실기기 미확인. 정적 안내는 적용 대상에서 제외했다.
 25. **버튼·컨트롤 높이 기준 재검토 — 채움 면 보정 완료, 크기 프리셋 정리 보류(261122)**. 공용 `Button`의 배경을 박스 끝까지 칠해 36px·40px 채움 면을 outline 높이와 맞췄다. 확인 다이얼로그는 화면 폭에 따라 배치가 달라져도 두 버튼 모두 36px이며, 검색·방문 예정·방문 기록의 풀폭 단독 제출은 40px이다. 액션 크기 프리셋과 전체 Tier 문구 정리는 후속으로 남긴다. 검증은 CHANGELOG 2026-11-22 v3 참고.
-26. **시드니 Supabase 프로젝트·dump 파일·`.env.migration` 삭제 — 261129 예정(261122 등록, PR #184 후속)**: 컷오버 후 1주는 롤백용으로 보관한다(롤백 절차 → CHANGELOG 2026-11-22 v2). 261129 에 ① 시드니 프로젝트 `xxqfiipzljkjstkgtawj` 삭제(사용자, 대시보드) ② 원래 작업 폴더 루트 `.migration/`(dump — 운영 데이터 포함, git 무시) 삭제 ③ 리포 루트 `.env.migration`(DB 접속 문자열, `.git/info/exclude`) 삭제. 그 전에 롤백이 필요해지면 이 세 가지가 모두 있어야 한다. 참고: `.env.migration` 비밀번호는 대시보드 템플릿의 `[ ]` 가 남은 형태라 스크립트가 벗겨 쓴다.
+26. ~~시드니 Supabase 프로젝트·dump 파일·`.env.migration` 삭제 — 261129 예정(261122 등록, PR #184 후속)~~ → **완료(261203)**: 2026-12-02 시드니 Supabase 프로젝트 `xxqfiipzljkjstkgtawj` 삭제, 2026-12-03 로컬 dump(`.migration/`)·`.env.migration` 삭제 완료, keep-alive 는 서울로 전환. 롤백 경로는 더 이상 없다(이전 롤백 절차 → CHANGELOG 2026-11-22 v2, 기록용).
+27. **미들웨어(엣지) → Supabase 요청의 싱가포르(SIN) 경유(261203 등록, 디렉터 측정)**: 프로덕션에서 미들웨어(엣지)가 Supabase 로 보내는 요청이 싱가포르(SIN) 경유로 들어가 조회 1회당 약 110~270ms 가 든다. `app-ready` 가 없는 기기와 session_version 캐시 미스 시 영향. 대응 방향 미결정.
 
 **그 외 남은 작업**
 - ~~worktree 가 리포 안(`.claude/worktrees`)에 있으면 로컬 `npm run lint` 가 상위 `.eslintrc.json` 과 충돌해 실패(261121 확인)~~ → **해소(PR #179, 261121)**: `.eslintrc.json` 에 `"root": true` 추가. 이제 worktree 에서도 `npm run lint` 를 그대로 쓴다(`--no-eslintrc -c` 우회 불필요). 규칙 집합 변화 없음(99개 동일)

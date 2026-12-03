@@ -70,7 +70,7 @@
 - GitHub: `https://github.com/Im-Peri-Lab/today-date`
 - Production: `https://today-date-seven.vercel.app`
 - Supabase 프로젝트 ID: `zptouznrtacmjbcoikxw` Seoul `ap-northeast-2` (261122 리전 이전, PR #184)
-  - 이전 프로젝트 `xxqfiipzljkjstkgtawj` Sydney `ap-southeast-2` — 롤백용으로 1주 보관 후 삭제 예정(CURRENT_STATE 보류 26번)
+  - 이전 프로젝트 `xxqfiipzljkjstkgtawj` Sydney `ap-southeast-2` — 261202 삭제 완료(로컬 dump·`.env.migration` 261203 삭제, keep-alive 서울 전환, CURRENT_STATE 보류 26번)
 - 함수 리전: `icn1`(`vercel.json` `regions`, 261122 PR #184 — 이전 `syd1`). DB 와 같은 권역에 둔다
 
 ### 환경변수 이름

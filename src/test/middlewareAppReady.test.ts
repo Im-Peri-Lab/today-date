@@ -17,7 +17,7 @@ vi.mock('@/lib/auth/couple', () => ({
   getWorkspaceStatus: () => getWorkspaceStatus(),
 }))
 vi.mock('@/lib/auth/sessionVersionCache', () => ({
-  isSessionVersionCurrent: async () => true,
+  checkSessionVersion: async () => ({ current: true, checkedAt: Date.now() }),
 }))
 const PASSWORD = 'x'.repeat(32)
 vi.mock('@/lib/auth/session', () => ({

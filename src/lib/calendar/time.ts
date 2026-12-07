@@ -7,7 +7,7 @@ import { nextDayIso, prevDayIso } from '@/lib/date'
  */
 
 /** 시간 지정 일정 길이(분) — 종료 시간 입력이 없어 시작 + 이 값으로 잡는다. */
-export const PLANNED_EVENT_DURATION_MINUTES = 120
+export const PLANNED_EVENT_DURATION_MINUTES = 60
 
 /** Asia/Seoul 의 UTC 오프셋(분). */
 const SEOUL_OFFSET_MINUTES = 9 * 60

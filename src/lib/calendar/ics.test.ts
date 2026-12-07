@@ -149,7 +149,7 @@ describe('buildIcs', () => {
   it('시작 시간이 있으면 UTC Z 시간 지정 일정(VALUE=DATE 없음, VTIMEZONE 없음)', () => {
     const ics = buildIcs([event({ startDate: '2026-12-19', endDate: '2026-12-19', startTime: '19:00' })], STAMP)
     expect(ics).toContain('DTSTART:20261219T100000Z\r\n')
-    expect(ics).toContain('DTEND:20261219T120000Z\r\n')
+    expect(ics).toContain('DTEND:20261219T110000Z\r\n')
     expect(ics).not.toContain('VALUE=DATE')
     expect(ics).not.toContain('VTIMEZONE')
   })
@@ -157,7 +157,7 @@ describe('buildIcs', () => {
   it('12/31 23:30 시작은 종료가 해를 넘겨도 UTC 로 정확하다', () => {
     const ics = buildIcs([event({ startDate: '2026-12-31', endDate: '2026-12-31', startTime: '23:30' })], STAMP)
     expect(ics).toContain('DTSTART:20261231T143000Z\r\n')
-    expect(ics).toContain('DTEND:20261231T163000Z\r\n')
+    expect(ics).toContain('DTEND:20261231T153000Z\r\n')
   })
 
   it('시작 시간이 없으면 시간 기능 이전 출력과 바이트까지 같다', () => {

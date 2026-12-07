@@ -39,10 +39,10 @@ describe('buildGoogleCalendarUrl', () => {
     expect(parsed.searchParams.get('location')).toBe(base.location)
   })
 
-  it('시간 지정 일정은 dates=YYYYMMDDTHHmmssZ/…(UTC, +120분)', () => {
+  it('시간 지정 일정은 dates=YYYYMMDDTHHmmssZ/…(UTC, +60분)', () => {
     const url = buildGoogleCalendarUrl({ ...base, startDate: '2026-12-19', endDate: '2026-12-19', startTime: '19:00' })
-    expect(url).toContain('dates=20261219T100000Z/20261219T120000Z')
-    expect(new URL(url).searchParams.get('dates')).toBe('20261219T100000Z/20261219T120000Z')
+    expect(url).toContain('dates=20261219T100000Z/20261219T110000Z')
+    expect(new URL(url).searchParams.get('dates')).toBe('20261219T100000Z/20261219T110000Z')
   })
 
   it('시간이 없으면 기존 종일 URL 과 같다', () => {
@@ -139,10 +139,10 @@ describe('buildAndroidCalendarIntentUrl', () => {
     expect(e['B.allDay']).toBe('true')
   })
 
-  it('시간 지정 일정은 KST→UTC epoch, +120분, allDay=false', () => {
+  it('시간 지정 일정은 KST→UTC epoch, +60분, allDay=false', () => {
     const e = extras(buildAndroidCalendarIntentUrl({ ...base, startDate: '2026-12-19', endDate: '2026-12-19', startTime: '19:00' }))
     expect(e['l.beginTime']).toBe(String(Date.UTC(2026, 11, 19, 10, 0)))
-    expect(e['l.endTime']).toBe(String(Date.UTC(2026, 11, 19, 12, 0)))
+    expect(e['l.endTime']).toBe(String(Date.UTC(2026, 11, 19, 11, 0)))
     expect(e['B.allDay']).toBe('false')
   })
 

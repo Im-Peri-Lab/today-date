@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { PLANNED_EVENT_DURATION_MINUTES, seoulToUtcStamp, timedEventStamps } from './time'
 
-describe('timedEventStamps (Asia/Seoul → UTC, +120분)', () => {
-  it('종료 길이는 120분 상수 하나', () => {
-    expect(PLANNED_EVENT_DURATION_MINUTES).toBe(120)
+describe('timedEventStamps (Asia/Seoul → UTC, +60분)', () => {
+  it('종료 길이는 60분 상수 하나', () => {
+    expect(PLANNED_EVENT_DURATION_MINUTES).toBe(60)
   })
 
-  it('12/19 19:00 → 10:00Z ~ 12:00Z', () => {
+  it('12/19 19:00 → 10:00Z ~ 11:00Z', () => {
     expect(timedEventStamps('2026-12-19', '19:00')).toEqual({
       start: '20261219T100000Z',
-      end: '20261219T120000Z',
+      end: '20261219T110000Z',
     })
   })
 
@@ -17,17 +17,17 @@ describe('timedEventStamps (Asia/Seoul → UTC, +120분)', () => {
     expect(timedEventStamps('2026-12-19', '08:00').start).toBe('20261218T230000Z')
   })
 
-  it('12/19 23:00 → 종료가 다음 날 16:00Z', () => {
+  it('12/19 23:00 → 종료가 15:00Z', () => {
     expect(timedEventStamps('2026-12-19', '23:00')).toEqual({
       start: '20261219T140000Z',
-      end: '20261219T160000Z',
+      end: '20261219T150000Z',
     })
   })
 
-  it('12/31 23:30 → 종료는 KST 2027-01-01 01:30(해를 넘김), UTC 로는 12/31 16:30Z', () => {
+  it('12/31 23:30 → 종료는 KST 2027-01-01 00:30(해를 넘김), UTC 로는 12/31 15:30Z', () => {
     expect(timedEventStamps('2026-12-31', '23:30')).toEqual({
       start: '20261231T143000Z',
-      end: '20261231T163000Z',
+      end: '20261231T153000Z',
     })
   })
 

@@ -6,7 +6,7 @@
 | 기기 | 로컬 리포 경로 | `.git/info/exclude` 에 `/android/`·`/ios/` |
 |---|---|---|
 | 회사 맥북 | `~/workspace/personal/today-date` | 적용됨 |
-| 개인 맥북 | `~/workspace/ai-lab/today-date` | 미적용 — 다음 작업 때 추가 |
+| 개인 맥북 | `~/workspace/ai-lab/today-date` | 적용됨 |
 - 작업 시작 전: `git pull --ff-only`
 - `android/`·`ios/` 는 untracked(Capacitor 머지 결정 전) — 어느 기기든 `git add -A` 금지
 - `.claude/settings.local.json` 은 기기별 파일 — 커밋 금지

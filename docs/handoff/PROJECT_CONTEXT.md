@@ -65,8 +65,7 @@
 
 ### 주요 위치
 
-- 로컬 경로: `~/Claude_Project/today-date`
-- 실제 로컬 루트 표기: `/Users/sehee/Claude_Project`
+- 로컬 경로: 기기마다 다름 — `CURRENT_STATE.md` 의 "기기별 로컬 환경" 참고
 - GitHub: `https://github.com/Im-Peri-Lab/today-date`
 - Production: `https://today-date-seven.vercel.app`
 - Supabase 프로젝트 ID: `zptouznrtacmjbcoikxw` Seoul `ap-northeast-2` (261122 리전 이전, PR #184)

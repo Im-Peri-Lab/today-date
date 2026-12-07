@@ -146,18 +146,38 @@ describe('buildIcs', () => {
     expect(new Set(uids).size).toBe(2)
   })
 
-  it('시작 시간이 있으면 UTC Z 시간 지정 일정(VALUE=DATE 없음, VTIMEZONE 없음)', () => {
+  it('시작 시간이 있으면 TZID=Asia/Seoul 로컬 시각 + VTIMEZONE(+0900 고정)', () => {
     const ics = buildIcs([event({ startDate: '2026-12-19', endDate: '2026-12-19', startTime: '19:00' })], STAMP)
-    expect(ics).toContain('DTSTART:20261219T100000Z\r\n')
-    expect(ics).toContain('DTEND:20261219T110000Z\r\n')
+    expect(ics).toContain('DTSTART;TZID=Asia/Seoul:20261219T190000\r\n')
+    expect(ics).toContain('DTEND;TZID=Asia/Seoul:20261219T200000\r\n')
     expect(ics).not.toContain('VALUE=DATE')
-    expect(ics).not.toContain('VTIMEZONE')
+    expect(ics).not.toMatch(/DT(START|END):\d{8}T\d{6}Z/m)
+    expect(ics).toContain(
+      [
+        'BEGIN:VTIMEZONE',
+        'TZID:Asia/Seoul',
+        'BEGIN:STANDARD',
+        'DTSTART:19700101T000000',
+        'TZOFFSETFROM:+0900',
+        'TZOFFSETTO:+0900',
+        'TZNAME:KST',
+        'END:STANDARD',
+        'END:VTIMEZONE',
+      ].join('\r\n') + '\r\n',
+    )
+    // VTIMEZONE 은 VEVENT 앞, 모든 줄 CRLF
+    expect(ics.indexOf('BEGIN:VTIMEZONE')).toBeLessThan(ics.indexOf('BEGIN:VEVENT'))
+    expect(ics.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/)
   })
 
-  it('12/31 23:30 시작은 종료가 해를 넘겨도 UTC 로 정확하다', () => {
+  it('종일 일정만 있으면 VTIMEZONE 을 넣지 않는다', () => {
+    expect(buildIcs([event()], STAMP)).not.toContain('VTIMEZONE')
+  })
+
+  it('12/31 23:30 시작은 종료가 해를 넘겨도 로컬 시각이 정확하다', () => {
     const ics = buildIcs([event({ startDate: '2026-12-31', endDate: '2026-12-31', startTime: '23:30' })], STAMP)
-    expect(ics).toContain('DTSTART:20261231T143000Z\r\n')
-    expect(ics).toContain('DTEND:20261231T153000Z\r\n')
+    expect(ics).toContain('DTSTART;TZID=Asia/Seoul:20261231T233000\r\n')
+    expect(ics).toContain('DTEND;TZID=Asia/Seoul:20270101T003000\r\n')
   })
 
   it('시작 시간이 없으면 시간 기능 이전 출력과 바이트까지 같다', () => {

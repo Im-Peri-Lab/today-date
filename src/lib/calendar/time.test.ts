@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { PLANNED_EVENT_DURATION_MINUTES, seoulToUtcStamp, timedEventStamps } from './time'
+import {
+  PLANNED_EVENT_DURATION_MINUTES,
+  seoulLocalStamp,
+  seoulToUtcStamp,
+  timedEventLocalStamps,
+  timedEventStamps,
+} from './time'
 
 describe('timedEventStamps (Asia/Seoul → UTC, +60분)', () => {
   it('종료 길이는 60분 상수 하나', () => {
@@ -47,5 +53,20 @@ describe('timedEventStamps (Asia/Seoul → UTC, +60분)', () => {
   it('3/1 07:00 → 윤년이 아니면 2/28, 윤년이면 2/29', () => {
     expect(seoulToUtcStamp('2027-03-01', '07:00')).toBe('20270228T220000Z')
     expect(seoulToUtcStamp('2028-03-01', '07:00')).toBe('20280229T220000Z')
+  })
+})
+
+describe('Asia/Seoul 로컬 스탬프 (.ics TZID 용)', () => {
+  it('시각을 그대로 두고 Z 를 붙이지 않는다', () => {
+    expect(seoulLocalStamp('2026-12-19', '19:00')).toBe('20261219T190000')
+  })
+
+  it('길이는 상수(60분)이고 자정을 넘으면 다음 날로 간다', () => {
+    expect(timedEventLocalStamps('2026-12-19', '19:00')).toEqual({
+      start: '20261219T190000',
+      end: '20261219T200000',
+    })
+    expect(timedEventLocalStamps('2026-12-31', '23:30').end).toBe('20270101T003000')
+    expect(PLANNED_EVENT_DURATION_MINUTES).toBe(60)
   })
 })

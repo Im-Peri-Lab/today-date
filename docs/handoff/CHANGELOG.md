@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-07 (PR #208 시간 지정 일정 `.ics` TZID=Asia/Seoul, PR #207 시간 지정 일정 길이 120분→60분, 261207 실기기 확인 반영·보류 23 종결·보류 29 등록, PR #206 세션 확인 5분 쿠키 창·보류 27 해소, 시드니 정리 종결·미들웨어 SIN 경유 보류 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-07 (PR #209 CI E2E trace artifact 업로드, PR #208 시간 지정 일정 `.ics` TZID=Asia/Seoul, PR #207 시간 지정 일정 길이 120분→60분, 261207 실기기 확인 반영·보류 23 종결·보류 29 등록, PR #206 세션 확인 5분 쿠키 창·보류 27 해소, 시드니 정리 종결·미들웨어 SIN 경유 보류 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
 
 > 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
 
@@ -1786,3 +1786,13 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 변경 내용: "UTC `Z` 로 내보내고 VTIMEZONE 을 쓰지 않는다"를 "`.ics` 는 `TZID=Asia/Seoul` 로컬 시각 + VTIMEZONE(+0900 고정), 구글 URL·Android intent 는 UTC" 로 개정. 이전 결정은 취소선으로 남김.
 - 변경 이유: iPhone 캘린더 등에서 UTC `Z` 일정에 원래 시간대 GMT 가 옅은 글씨로 함께 표시되는 사용자 경험 문제(보류 29).
 - 영향받는 영역: `lib/calendar/ics.ts`·`time.ts`(.ics 내보내기), PROJECT_CONTEXT 시간 지정 일정 항목, CURRENT_STATE 보류 29. 종일 일정·구글 URL·Android intent·DB 는 영향 없음.
+
+---
+
+## 2026-12-07 — CI E2E trace artifact 업로드 (PR #209)
+
+- 배경: E2E 2001행 캘린더 제안 테스트 간헐 실패(261202, 1회)에 trace 가 없어 진단 불가. `ci.yml` 이 `test-results/` 를 올리지 않았다.
+- `ci.yml` E2E 잡 끝에 `actions/upload-artifact@v4` 단계 추가: `test-results/` 를 `playwright-test-results-attempt${{ github.run_attempt }}` 로, `if: !cancelled()`(실패할 때만이 아니라 항상), 14일 보관, 파일 없으면 ignore. `trace: 'retain-on-failure'`·CI `retries: 1` 이라 재시도로 통과한 flaky 도 실패 시도 `trace.zip` 이 남는다. 앱·테스트 코드 변경 없음.
+- 전부 통과해도 `e2e/inline-edit-actions.spec.ts` 의 스크린샷 12장(약 190KB)은 올라간다(숨김 `.last-run.json` 제외) — 작아서 그대로 둠.
+- 검증: 첫 시도만 실패하는 임시 스펙으로 PR CI 실행 → 잡 success(121 passed, 1 flaky)·artifact 업로드(trace.zip 포함), 사용자가 artifact 를 내려받아 trace 뷰어에서 `/` → `/lock` 이동·오류 표시 확인(261207). 임시 스펙은 revert 후 머지. PR CI(Lint·Unit·Build, E2E, Vercel)·머지 후 main CI 통과(main push 에서도 artifact 업로드 확인).
+- 남은 확인: 2001행 테스트가 재발하면 artifact 의 trace 로 원인 진단(CURRENT_STATE 진행 중 항목).

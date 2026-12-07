@@ -1191,7 +1191,7 @@ export const STATUS_LABELS: Record<Status, string> = {
 - **미리 채우기 없음**: 칸이 상시 노출되므로 다이닝 식사 시간 기준 미리 채우기(12:00/18:30, PR #161)는 제거했다 — 빈 값이 종일을 뜻해서, 미리 채우면 종일로 두려던 사용자의 저장에 시간이 들어간다. iOS 는 `step` 을 무시해 1분 단위 휠 — 수용.
 - **표시**: 상세 "방문 예정" 블록 `2026.12.19 (토) 오후 7:00`(`formatDotDateTime`), 카드 footer `26.12.19 오후 7:00 방문 예정`(`PlannedFooterLabel`, `formatDotDateCompact` + `formatKoreanTime`). 시간 포맷은 `formatKoreanTime` 단일 출처(오전/오후 12시간제, 시 앞자리 0 없음, `00:00`=오전 12:00, `12:00`=오후 12:00). 카드 footer 는 기존 한 줄 슬롯(`min-h-4` nowrap) 그대로 — 카드 높이 불변, 폭이 모자라면 **시간 조각만** `min-w-0 truncate`(날짜·"방문 예정"은 `shrink-0`).
 - **정렬**(`/list` 위시리스트, PR #171): ① 오늘(KST) 이후 예정 — `planned_at` ASC → 같은 날 종일(`planned_time` NULL) 먼저 → `planned_time` ASC ② 지난 예정 — `planned_at` DESC ③ 예정 없음 — `created_at` DESC. 마지막 동률은 `created_at` DESC. 방문예정 필터는 ③만 뺀다. API 응답 직전 `sortWishlistRows`(`lib/data/listOrder.ts`)가 재정렬한다.
-- **캘린더**: 시간이 있으면 시간 지정 일정(Asia/Seoul→UTC `Z`, 종료 = 시작 + 120분, VTIMEZONE 없음), 없으면 기존 종일 출력과 바이트까지 동일.
+- **캘린더**: 시간이 있으면 시간 지정 일정(Asia/Seoul→UTC `Z`, 종료 = 시작 + 60분, VTIMEZONE 없음), 없으면 기존 종일 출력과 바이트까지 동일.
 
 **`/settings` 설정 화면 — 메뉴 목록 + 하위 화면 (PR #201)**: 홈 삼선 메뉴(`HomeMenu` `items` 배열) 이동형(`kind: 'link'`) 항목 "설정"(`Settings` 아이콘) — 내 정보·파트너 정보 다음, 로그아웃 앞. 레이아웃은 `/account` 와 동일(`TopBar` 홈으로, `pageTitle` h1, `pageSubtitle`, `max-w-lg`).
 - **설정 항목은 한 가지 방식 — "줄을 누르면 하위 화면"**. 인라인 편집 카드를 만들지 않는다. 항목은 **카드 하나(`card detailCard overflow-hidden`) 안의 메뉴 목록**(`SettingsMenu`, `ul > li`)이고, 줄 사이는 `.divider`(첫 줄 제외). 새 설정은 `SettingsMenu` 의 `items` 에 한 줄(href·아이콘·제목·설명) 추가 + 하위 라우트 `app/settings/<이름>/page.tsx` 추가.

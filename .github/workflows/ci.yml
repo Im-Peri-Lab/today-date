@@ -45,3 +45,19 @@ jobs:
       #                  시크릿 없이 상시 실행된다(환경변수는 playwright.config.ts 의
       #                  webServer.env 가 전부 명시한다).
       - run: npm run test:e2e
+      # 실패한 시도의 trace 를 내려받아 진단할 수 있게 test-results/ 를 올린다.
+      # playwright.config.ts 가 trace: 'retain-on-failure'·CI retries: 1 이라, 첫 시도가
+      # 실패하고 재시도로 통과한(flaky) 경우에도 잡은 success 지만 실패 시도의 trace.zip 이
+      # test-results/ 에 남는다 — 그래서 실패할 때만이 아니라 취소가 아니면 항상 올린다.
+      # 전부 통과해도 e2e/inline-edit-actions.spec.ts 가 남기는 스크린샷(12장, 약 190KB)은
+      # 올라간다(숨김 파일 .last-run.json 은 제외). trace.zip 은 실패한 시도가 있을 때만 생긴다.
+      # 보기: Actions 실행 화면 → Artifacts 에서 zip 다운로드 → 안의 trace.zip 을
+      # `npx playwright show-trace <trace.zip>` 또는 https://trace.playwright.dev 에 연다.
+      - name: Upload Playwright test-results (traces)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results-attempt${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

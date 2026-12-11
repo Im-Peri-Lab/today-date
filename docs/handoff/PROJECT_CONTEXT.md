@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md
 
-> **마지막 업데이트: 2026-11-22**
+> **마지막 업데이트: 2026-12-11**
 
 > 이 문서는 Today Date 프로젝트의 장기 컨텍스트입니다. 260531~261022 전체 핸드오프를 다시 읽고, 초기 컨텍스트에서 이후 작업으로 변경·확정된 내용을 반영한 최신본입니다. 새 AI에게는 이 파일과 `CURRENT_STATE.md`를 먼저 전달하고, 과거 의사결정 확인이 필요할 때만 `CHANGELOG.md`를 참고하게 하세요.
 >
@@ -227,7 +227,7 @@ Claude Code가 PR 생성 → squash 머지 → 원격·로컬 정리를 한 번�
 1. 세 문서 맨 위 `마지막 업데이트` (CURRENT_STATE에는 반영한 PR 범위도 적는다)
 2. `CHANGELOG.md` 서두의 "260531~○○○○○○ 핸드오프 전체를 …" — ○○○○○○ 는 마지막 항목의 날짜
 3. `PROJECT_CONTEXT.md` 서두의 "260531~○○○○○○ 전체 핸드오프를 다시 읽고 …"
-4. `PROJECT_CONTEXT.md` §5 `커버리지 기준` (§5 구현 완료 범위를 건드렸을 때만)
+4. (삭제 — §5 는 `CURRENT_STATE.md` "현재 기능" 포인터만 남아 커버리지 기준이 없다, 261211)
 
 점검은 `grep -nE "26[0-9]{4}~26[0-9]{4}|커버리지 기준|마지막 업데이트" docs/handoff/*.md`로 한다. 특정 사건의 기간(예: 커플 계정 전환 260904~260922)은 그 사건의 범위라 갱신 대상이 아니다.
 
@@ -245,122 +245,7 @@ Claude Code가 PR 생성 → squash 머지 → 원격·로컬 정리를 한 번�
 
 ## 5. 구현 완료 범위
 
-> 커버리지 기준: 2026-10-13
-
-### 인증 F-01
-
-- `/setup` 이메일 → 인증메일 → 6자리 패스코드 설정
-- `/setup/verify?token=...`
-- `/lock` 6자리 패스코드 키패드
-- 5회 실패 시 10분 잠금
-- `/forgot`
-- `/reset?token=...`
-- `/api/auth/*`
-- 미들웨어:
-  - 미설정 → `/setup`
-  - 미인증 → `/lock`
-  - `session_version` 검증(패스코드 재설정 후 다른 기기 세션 무효화): 쿠키의 `sessionVersion` 과 `couples.session_version` 을 비교한다. 값이 바뀌는 곳은 `/api/auth/reset`(+1) 하나뿐이다. 서버 세션 저장소가 없어 DB 비교가 유일한 무효화 수단이다. **15초 TTL 인메모리 캐시(`src/lib/auth/sessionVersionCache.ts`, PR #153)** 를 거친다 — 재설정 후 다른 기기의 옛 세션은 인스턴스당 최대 15초 유효하고, 캐시와 쿠키 값이 다르면 DB 로 재확인(새로 발급된 쿠키가 튕기지 않게), DB 조회 실패는 fail-open 그대로. **그 앞에 5분 쿠키 창(`src/lib/auth/sessionCheckWindow.ts`, PR #206)** 이 있다 — 봉인 쿠키의 `sessionCheckedAt`(마지막 DB 확인 시각)이 5분 안이면 DB·캐시 모두 건너뛰므로, 재설정·계정 삭제 후 다른 기기의 옛 세션은 이제 최대 5분 유효하다(의도된 트레이드오프). 재봉인은 원래 봉인 만료를 넘기지 않고 GET·HEAD 에서만 한다. 이 검증을 더 느슨하게 하거나 없애기 전에 위 무효화 보장 범위를 먼저 볼 것 → CHANGELOG 2026-10-22, 2026-12-03
-  - `app-ready` 쿠키(설정 완료 캐시, 30일, 값 `'1'` 문자열 비교만)는 패스코드 최초 설정(`setup/passcode`)과 **잠금해제 성공(`unlock`, PR #180)** 때 발급한다 — 이름·속성은 `src/lib/auth/appReady.ts` 단일 출처. 지우는 곳은 계정 삭제(`DELETE /api/account`, 재가입 성립 조건)와 미들웨어 `expireSession`(다른 기기에서 계정이 지워진 기기가 낡은 캐시로 `/setup` 에 못 들어가는 것 방지). 없으면 미들웨어가 요청마다 couples→users 순차 조회로 설정 완료 여부를 확인한다(실측 60~100ms/요청 → CHANGELOG 2026-11-21 v4). 캐시라 지우는 것은 항상 안전하고, 심는 것은 설정 완료가 확정된 성공 응답에서만 한다
-- **인증 단일 출처를 `app_config`에서 `couples`/`users`로 전환 (신규, 260907, PR #119)**: 미들웨어 게이트가 NONE/SOLO/PAIRED 상태 판별로 확장. `app_config`는 동결 백업으로만 남고 앱 코드는 더 이상 읽지도 쓰지도 않음 → 배경 → CHANGELOG 2026-09-07
-- **파트너 초대로 SOLO → PAIRED 전환 (신규, 260908, 015, PR #123)**: `POST /api/auth/invite`(SOLO 전용, 24시간 토큰) 발송 → `/invite?token=...`(인증 전 개방) 수락 → 패스코드는 커플 기존 값 그대로 공유, 신규 발급 없음 → `send-verify`가 자가가입 시 대기 초대를 먼저 확인해 같은 커플로 합류. `/lock`이 초대 결과 배너(성공/만료/중복/이미 PAIRED) 표시 → 구체 스펙·스키마 근거 → 아래 "새 커플 계정 전환" 절, 배경 → CHANGELOG 2026-09-08 v3
-- **파트너 정보 화면 + 초대 진입점 계위 분리 (신규, 260909, PR #124)**: PAIRED 전용 `/partner/info`(상대 이메일·가입일), 초대 진입점을 통계 리스트에서 분리해 상태 안내 배너(`styles.notice`)로 표면화 → 구체 스펙 SKILL §5-C, 배경 → CHANGELOG 2026-09-09
-- **SOLO 상태 계정 삭제 (신규, 260911, PR #125)**: `/account/delete` — 외래키 순서(activities/places/recommendations_log → email_tokens → users → couples)로 삭제해 같은 이메일 재가입 가능. PAIRED 삭제는 범위 밖(§19) → 배경 → CHANGELOG 2026-09-11
-- **세션 주체를 기기별로 기억 (신규, 260922, PR #127)**: PAIRED에서 "이 기기는 두 파트너 중 누구인가"를 서명된 1년 쿠키(`deviceUser.ts`)로 기억, 판정 우선순위는 `resolveSessionUser`(쪽지 > 이메일 > 기기 기억 > 후보 하나 > 묻기) 한 곳에 고정. 로그아웃·계정 삭제 시 기기 기억도 함께 삭제 → 배경 → CHANGELOG 2026-09-22
-- **파트너 표시용 닉네임 설정 (신규, 261012, PR #128)**: `users.nickname` nullable 컬럼(016, additive) — 이메일은 계속 인증 식별자로 유지. `/account`("내 정보")에서 설정/재수정(`PATCH /api/account`, 본인만), `/partner/info`("파트너 정보")에서 닉네임+이메일 함께 표시(미설정 시 "설정 안 함"). 두 화면은 헤더 없는 동일 카드·동일 필드 순서(닉네임→이메일→가입일)로 완전히 통일돼 있다 → 배경·반복 수정 과정 → CHANGELOG 2026-10-12, 교훈 → §20
-
-### 커플 계정 전환 — 스키마·데이터 격리 (신규, 260904~260908, PR #118~122)
-
-> 사용자에게 보이는 화면 변화는 위 "파트너 초대"·"파트너 정보 화면" 항목이고, 여기는 그 아래를 받치는 스키마/보안/인프라 변경이다.
-
-- **`couples`/`users` additive 스키마 + 단일 워크스페이스 백필 (012/013, PR #118)**: `couples`(패스코드·잠금 상태)·`users`(`couple_id` FK·`email` unique)를 순수 추가로 도입하고 기존 `app_config` 1행을 그대로 복제 백필. `activities`/`places`/`recommendations_log`에 `couple_id` nullable FK(on delete **restrict** — 커플 삭제 시 도메인 데이터를 먼저 명시적으로 처리하도록 강제하는 설계) 추가. `activity_categories`/`place_categories`(전역 참조 데이터)·`email_tokens`(이메일로만 대상 식별)는 대상에서 의도적으로 제외 — 단, 카테고리는 이후 023(PR #199)에서 커플 소유로 전환됨(아래 카테고리 체계 항목 참조)
-- **커플 데이터 격리 (PR #120)**: activities/places/recommendations_log의 모든 CRUD 경로를 세션의 `couple_id`로 좁힘. 소유권 미일치는 403이 아니라 404(§2)
-- **`couple_id` NOT NULL 승격 (014, PR #121)**: 모든 쓰기 경로가 couple_id를 채우는 것이 PR #120에서 확인된 뒤 승격. 대시보드 DB 오류도 이 배치에서 "200+전부 0"으로 삼키지 않고 throw하도록 함께 수정, 홈 화면 `error.tsx` 경계는 다음날 별도 PR(#122)로 분리
-- **PostgREST 스텁 실 라우트 e2e 하네스 (PR #121)**: §2 "Playwright" 참고
-- 구체 근거·설계 판단 → CHANGELOG 2026-09-04~2026-09-08 v2, §20
-
-### CRUD / 리스트 F-02~F-04
-
-- `/api/activities`, `/api/activities/[id]`
-- `/api/places`, `/api/places/[id]`
-- `/api/activity-categories`
-- `/api/place-categories`
-- `/activities/new`
-- `/places/new`
-- `/list`
-  - 활동/장소 탭
-  - 위시리스트/다녀온 곳 토글
-  - 검색
-  - 필터
-  - 카드
-  - FAB
-  - 카드 ⋮ 메뉴 복사하기
-- 상세 복사하기 단독 버튼(등록 정보 블록 안 연필 왼쪽, 261013, PR #133 — 상단 ⋮ 메뉴는 제거됨)
-- 하위 화면 상단 줄: 좌측 뒤로가기 + 우측 고정 홈 아이콘(`TopBar`, 261013, PR #134·#136) → SKILL §6·§13
-- 복사하기 흐름
-  - 원본 등록 정보를 신규 등록 화면에 prefill
-  - 저장 전 DB 생성 없음
-  - 사용자가 확인·수정 후 저장하면 새 항목 생성
-  - 방문 기록성 데이터는 복사하지 않음
-  - 원본이 visited여도 새 항목은 wishlist 기본값
-- **리스트 카드 정보 줄 통일 (신규, 260707 v2)**: ActivityCard(memo 우선·location fallback)/PlaceCard(memo 고정), 아이콘 구분(StickyNote/MapPin), 고정 높이(min-h-5) → 구체 스펙 SKILL §8-A, 배경 → CHANGELOG 2026-07-07 v2
-- **홈 상단바 검색 진입 (신규, 260713)**: 홈 검색 아이콘 → 오버레이 입력 → `/list` 진입(검색어 prefill·매치 탭 자동 선택) → 판정 규칙·스펙은 아래 "홈 검색 진입점" 절 + SKILL §6·§7·§11
-- **연속 등록 (신규, 260721)**: 신규 등록 폼에 "저장하고 계속 등록하기" 보조 버튼 추가, 최종 등록 시 사용 여부에 따라 상세/리스트로 분기 이동 → 구체 스펙 SKILL §4-A·§5-A·§12-A, 배경 → CHANGELOG 2026-07-21
-- **리스트 검색·필터 URL 동기화 + 신규 등록 returnTo 연계 (신규, 260722)**: `/list` 검색어·세부 필터가 URL에 실시간 반영되고, 리스트↔상세 왕복뿐 아니라 신규 등록(FAB·빈 목록 CTA·저장 후 이동)에도 원래 목록 조건이 `returnTo`로 연결됨 → 구체 설계 규칙은 아래 "12. 리스트/카드 규칙 > 리스트 상태 유지" 절, 배경 → CHANGELOG 2026-07-22
-- **카테고리 체계 개편 (신규, 260724)**: 활동 카테고리를 레저(舊 액티비티 rename)·체험(신규)·문화·축제·자연·여행·미분류 7종으로(마이그레이션 009, 이후 261015 운동·쇼핑 추가로 9종 — 마이그레이션 019, 261201 오락 추가로 현재 10종 — 레저·운동·쇼핑·체험·오락·문화·축제·자연·여행·미분류, 마이그레이션 022), 장소 카테고리를 한식·고기(신규)·일식·중식·양식·카페·디저트·바·미분류 9종으로(마이그레이션 010) 재편. 이원화돼 있던 카테고리 아이콘 맵을 `src/lib/categoryIcons.ts` 단일 출처로 통합. 마이그레이션 직후 카테고리 API가 stale 응답을 계속 반환하는 캐시 버그를 2단계로 발견·수정(라우트 `dynamic='force-dynamic'`만으론 부족 → `src/lib/supabase/client.ts`에서 모든 Supabase 요청에 `cache:'no-store'`를 강제하는 fetch 오버라이드로 근본 해결). 둘 다 원격 적용·재분류 건수 검증 완료 → 배경·검증 → CHANGELOG 2026-07-24 v2
-  - **활동 카테고리 경계 정의 (261201, PR #197)**: 분류가 애매할 때 아래 기준으로 고른다. 기존 항목 재분류는 사용자가 앱에서 직접 한다(마이그레이션은 `category_id` 를 바꾸지 않음).
-    - 레저: 타거나 즐기는 시설·야외 놀이(놀이기구·수상·유람선·골프·스키)
-    - 운동: 운동 자체가 목적(러닝·헬스·대회)
-    - 쇼핑: 쇼핑 목적
-    - 체험: 배우거나 만들거나 색다른 경험(공방·클래스·팜투어·마사지·이색 체험)
-    - 오락: 가볍게 노는 실내 놀거리(방탈출·보드게임·인생네컷·노래방·오락실)
-    - 문화: 보고 듣는 관람·감상
-    - 축제: 기간 한정 행사
-    - 자연: 경치 목적의 걷기·트래킹·등산·피크닉
-    - 여행: 숙박·원거리 일정
-- **최상위 타입 표시 라벨 rename (신규, 260724)**: 사용자 노출 텍스트 기준 활동→액티비티, 장소→다이닝으로 전면 변경(FAB·홈 검색·추천 위저드·리스트 탭/빈 상태·등록/수정 폼·상세 not-found·API 404 메시지 등). **DB 스키마·URL 라우트·변수/타입명·API 엔드포인트는 무변경** — `activities`/`places` 테이블과 라우트, 코드 내부 변수명은 계속 활동/장소를 쓰며, 이 문서를 포함한 기술 문서 전반의 "활동"/"장소" 표기도 내부 기술 용어로 유지한다(사용자가 실제로 보는 라벨과 문서·코드의 내부 용어가 의도적으로 분리됨). 카테고리 rename(액티비티→레저, PR #78)과의 이름 충돌을 피하려 그 이후로 순서를 맞춰 진행. 이 용어 매핑(코드 식별자 `place`/`activity` ↔ 노출 라벨 "다이닝"/"액티비티")은 SKILL.md 상단에도 짧은 pointer 주석으로 추가(260730, PR #100) → 배경 → CHANGELOG 2026-07-24 v2
-- **카테고리 커플 소유 (신규, 261202, PR #199, 마이그레이션 023)**: 두 카테고리 테이블은 더 이상 전역 공유가 아니다. 커플마다 기본 세트(액티비티 10종·다이닝 11종)를 복제해 각자 소유(`couple_id` NOT NULL), 새 커플은 `couples` AFTER INSERT 트리거가 기본 세트를 만든다. '미분류'는 이름이 아니라 `system_key='uncategorized'` 로 찾는다(이름 변경·삭제 보호의 토대). 아이콘은 DB `icon_key`(lucide 이름)를 우선하고 없으면 `categoryIcons.ts` 이름 매핑으로 폴백. 항목의 `category_id` 는 같은 커플의 카테고리만 가능(API 400 + DB 트리거). 기본 세트를 바꾸려면 `seed_default_categories()` 함수와 기존 커플 행을 함께 손봐야 한다. 후속은 커플별 관리 UI → CHANGELOG 2026-12-02
-- **활동 실내/실외 필수 속성(location_type) (신규, 260725)**: `activities.location_type` 네이티브 pg enum(`'indoor'|'outdoor'`), 기존 47건 title 기준 실측 재분류(22실내/25실외) 후 NOT NULL 승격(마이그레이션 011, 재분류→검증→제약 순서, 원격 적용·검증 완료). places는 대상 아님(활동 전용). 폼 필드 순서 카테고리→실내/실외→소요시간→시간대, 상세는 항상 렌더+wide 단독 줄(소요시간+시간대가 다음 줄에서 짝지어지도록), `/list` 단일 선택 토글 필터(필드는 필수·필터는 계속 선택적), 카드 메타 줄 맨 앞 배지까지 end-to-end 반영 → 구체 스펙 SKILL §10-J·§10-K, 배경 → CHANGELOG 2026-07-25
-- **다이닝 카드 정보 줄 위치 폴백 (신규, 260725)**: `PlaceCard` 정보 줄이 메모만 표시하던 것을 `ActivityCard`와 동일한 규칙(메모 있으면 메모, 없으면 `location`, 아이콘도 StickyNote/MapPin 동일 전환)으로 대칭화 → 아래 "11. area/location 필드 구분"·"12. 카드 정보 줄 표시 규칙" 절 갱신 참조, 배경 → CHANGELOG 2026-07-25
-- **활동/다이닝 폼-API 입력 검증 공유 (신규, 260729)**: activities/places의 create/patch API 검증(title·category_id·location·memo·reference_url 등)이 `src/lib/schemas/apiFields.ts` 공유 Zod 스키마를 쓴다. GET 목록 API도 쿼리 파라미터를 Zod로 검증해 잘못된 값은 400(이전엔 무검증으로 조용히 빈 결과가 나갔음). POST/PATCH의 손상된 JSON 본문도 500이 아닌 400. 폼(`ActivityForm`/`PlaceForm`)의 submit은 `fetchJson`+try/catch로 네트워크 실패·JSON 파싱 실패·비정상 응답을 안전 처리(다른 화면과 동일 관용구) → 배경 → CHANGELOG 2026-07-29 v2
-- **`/list` 다녀온 곳 정렬 보정 (신규, 260729)**: `status=visited` 목록은 방문일(`visited_at`) 최신순, 방문일이 같으면 마지막 수정(`updated_at`) 최신순으로 정렬. 위시리스트(`status=wishlist`)는 기존대로 등록(`created_at`) 최신순 유지 → 구체 스펙 아래 "12. 리스트/카드 규칙" 절, 배경 → CHANGELOG 2026-07-30
-- **되돌리기 확인 다이얼로그 4곳 통일 (신규, 260801, PR #108)**: "가보고 싶은 곳으로 되돌리기"가 `ActivityDetail`에만 확인 다이얼로그를 갖고 `ActivityCard`/`PlaceDetail`/`PlaceCard` ⋮ 메뉴 3곳은 즉시 실행되던 불일치를 사용자 관찰로 진단·수정. `RevertConfirmDialog` 공유 컴포넌트로 4곳 모두 다이얼로그를 거치게 통일했고, patch는 4곳 모두 `{ status: 'wishlist' }`만 전송해 별점/후기/방문일을 보존한다(다시 "다녀온 곳"으로 전환하면 `VisitedDialog`가 기존 값으로 프리필) → 구체 스펙 SKILL §4-A·§4-B·§10-H·§12-A, 배경 → CHANGELOG 2026-08-01
-
-### 추천 F-05~F-06
-
-- `/api/recommend/activity`
-- `/api/recommend/place`
-- `/recommend/activity`
-- `/recommend/place`
-- 추천 로그: `recommendations_log`
-- 추천 알고리즘:
-  - 필터 + 점수 + top-shuffle
-  - `pickTopWithShuffle(scored, 5, 3)`: 점수순 정렬 → 상위 5 → Fisher-Yates 셔플 → 3개 반환
-  - 결과는 동등 순위이며 1/2/3 랭킹처럼 보이면 안 됨
-  - 후보 풀이 3개보다 많을 때만 “다른 추천 보기” 노출
-  - API 응답에 `poolSize` 포함
-- **활동 추천 위저드 실내/실외 단계 (신규, 260727)**: 위저드 스텝 1(소요시간)→2(시간대)→3(실내/실외)→4(카테고리). 저장값(NOT NULL)과 무관하게 필터는 area와 동일하게 선택적 → 구체 스펙은 아래 "13. 추천 화면 규칙" 절, 배경 → CHANGELOG 2026-07-27
-- **추천위저드 뒤로가기 정합성 확보 (신규, 260728)**: 단계별 URL 히스토리 도입으로 브라우저/OS 뒤로가기 시 직전 단계·직전 결과 화면으로 정확히 복귀. `returnTo` 화이트리스트를 위저드 결과 경로까지 확장해 추천 결과→상세→복귀 시 목록이 아닌 원래 결과 화면으로 이동(라벨 "추천 결과로"). 결과 데이터는 셔플 알고리즘 특성상 재조회 대신 `resultCache`로 캐싱·복원. 위저드 1단계=목적지 이동형("홈으로")/2단계 이상=상태 리셋형("처음부터") 분기 → 구체 스펙 SKILL §13(네비게이션 버튼 라벨 규칙), 배경 → CHANGELOG 2026-07-28
-- **추천위저드 History/URL 동기화 공통 훅 (신규, 260729)**: 활동/다이닝 위저드의 마운트+popstate URL↔state 동기화가 `useWizardUrlSync` 훅(`src/hooks/`)으로 통일돼 있다. push/replace History API 배선은 `src/lib/recommend/wizardUrl.ts`의 `pushWizardUrl`/`replaceWizardUrl`/`currentWizardUrl` 공유. URL 파라미터·캐시 정책·사용자 동작은 이전과 동일, 활동·다이닝 도메인 고유 로직(필드 구성·overnight 스킵 등)은 각 컴포넌트에 그대로 유지 → 배경 → CHANGELOG 2026-07-29 v2
-
-### 품질 · 인프라
-
-- **자동화 테스트·CI (신규, 260729)**: Vitest 단위 테스트(위저드 URL 파싱/직렬화, 결과 캐시, `returnTo` 화이트리스트, 공유 API 스키마, API 라우트 400 검증 등) + Playwright E2E 2건(활동 위저드 뒤로가기, 다이닝 위저드 결과 캐시 복원). `.github/workflows/ci.yml`이 PR/main push마다 lint→단위 테스트→build(verify job)와 별도 e2e job을 실행 → 배경 → CHANGELOG 2026-07-29
-- **dark/hover/focus 상태 정합화 (신규, 260729 착수 → 260730 종결, PR #93·#101)**: shadcn Button 전 variant(default·secondary·outline·ghost·link·destructive)의 focus-visible 링이 `--s-focus-ring` 토큰(다크 대응) 기반으로 앱 전역과 통일돼 있다(이전엔 정적 `--ring`이라 다크에서 Primary처럼 보라 계열 채움색 버튼은 링이 겹쳐 안 보이는 문제가 있었음). `.detailDeleteBtn` 라이트 hover는 공용 destructive 토큰과 일치. 죽은 Tailwind `dark:` 클래스는 실사용 컴포넌트에서 제거된 데 이어, 마지막으로 남아있던 미사용 컴포넌트(`select.tsx`/`tabs.tsx`)까지 삭제해 코드베이스 전역에서 완전히 제거됐다(260730). 이어서 진행한 기술 백로그 그룹 1("다크 hover 2계열 분리 검토") 전수 재진단은 실제 통일 대상이 없었음으로 종결 — `--s-*` 토큰의 "자동전환 vs 재선언" 혼용처럼 보였던 것도, `.detailDeleteBtn` 텍스트색이 다크에서 안 바뀌는 것도 SKILL §5-A·§5-B가 이미 확정한 의도된 설계였고, 실측(대비 라이트 CR≈3.18/다크 CR≈4.37)으로 접근성 문제도 아님을 확인했다 → 구체 메커니즘 SKILL §5, 배경 → CHANGELOG 2026-07-30
-
-### 시드 데이터
-
-- 활동 12개
-- 장소 14개
-- 일회성 삽입 후 seed 스크립트 삭제됨
-
-### 네이티브 앱 (Capacitor) — `chore/capacitor-init` 브랜치, 미머지
-
-- Capacitor 8.x iOS + Android 네이티브 셸, App ID `com.perilab.todaydate`
-- 브랜드 하트 아이콘(라벤더 `#f5f3ff` 배경)·스플래시 적용 완료
-- 소스 파일: `assets/_icon-only.svg`(하트 전경), `assets/_icon-background.svg`(라벤더 배경), `assets/_splash.svg`
-- 아이콘 하트 여백: 좌우 ~24%, 상단 ~26.6%, 하단 ~25.8% (PWA `icon-512.png`와 일치)
-- iOS 재생성 명령: `npx capacitor-assets generate --ios --iconBackgroundColor '#f5f3ff'`(플래그 생략 시 배경 흰색 됨)
-- 실기기 확인 후 main 머지 예정 → 배경 CHANGELOG 2026-08-05, 설계 교훈 §20
+→ `CURRENT_STATE.md` "현재 기능" 참조.
 
 ---
 
@@ -950,6 +835,8 @@ ActivityCard·PlaceCard 모두 동일한 정보 줄 우선순위(memo→location
 - **`sed` 같은 텍스트 치환은 구문 오류로 조용히 실패할 수 있고, 실패해도 명령 체인이 이어지면 커밋까지 그대로 통과한다.** "현재 브랜치" 줄을 최신 PR/커밋으로 갱신하려던 `sed`가 실패했는데 확인 없이 커밋·머지돼, 문서에 옛 값이 남은 채 PR #142가 나갔다(PR #143으로 사후 정정, 261013). "검증 명령은 `&&`로 이어 실패하면 커밋이 막히게 한다"(PR #132·#136)와 같은 결이다 — 문서 치환도 실행 성공 여부가 아니라 치환 **결과**(`git diff` 또는 `grep`)를 직접 보고 커밋한다.
 
 - **같은 작업 폴더를 여러 세션이 함께 쓰면 브랜치가 몰래 바뀐다 — 커밋 직전에 현재 브랜치를 확인하고, 동시 작업이 있으면 worktree 를 쓴다.** 정렬 작업 중 다른 세션이 `diag/pwa-splash-no-title` 로 checkout 해, 정렬 커밋이 진단 브랜치(머지 금지) 위에 만들어지고 `git push origin feat/...` 는 main 과 같은 빈 브랜치를 올렸다. Vercel 대기도 커밋에 상태가 없어 10분을 허비했다. 커밋 전 `git branch --show-current` 확인, 푸시 후 `git ls-remote` 로 원격 SHA 가 내 커밋인지 확인한다. 복구는 별도 worktree 에서 cherry-pick 후 일반 푸시(261120, PR #171). 이 규칙은 리포 루트 `CLAUDE.md` "동시 세션 안전 규칙"으로 승격(PR #172).
+
+- **유틸 아이콘 색은 `color-mix` 미지원 엔진에서 윗줄 폴백(`--s-sub` 단색)으로 떨어진다 — 브라우저·iPhone 실기기에서는 이질감이 없었다(261121, PR #134~#136 후속).** → 그래서 앞으로 앱 셸 WebView(iOS/Android)에서 아이콘 색 이질감이 보이면 `color-mix` 폴백부터 의심한다.
 
 - **iOS PWA 스플래시는 시작 이미지(`apple-touch-startup-image`)만 쓴다 — 앱 안에 HTML 스플래시 레이어를 다시 넣지 말 것(261121, PR #176).** ① iOS 는 시작 이미지를 "홈 화면에 추가" 시점의 라이트/다크 모드로 고정한다 — `prefers-color-scheme` 로 두 벌을 나눠도 실행 시점 모드를 따르지 않으므로 기기당 한 장, 단일 색으로 만든다. ② HTML 스플래시를 시작 이미지와 같은 자리에 맞추는 것은 실패했다 — 다이내믹 아일랜드 실기기에서 `fixed; inset:0` 가운데 정렬은 약 30pt 아래, `(screen.height − innerHeight)/2` 보정을 넣으면 약 60pt 어긋났고 데스크톱 에뮬레이션에선 재현되지 않는다(원인 미측정). ③ 시작 이미지는 `node scripts/generate-pwa-splash.mjs` 로 `src/components/boot/pwaSplash.mjs` 의 마크업을 캡처해 만든다 — 색·기기를 바꾸면 재생성하고, 실기기 확인 전엔 기존 홈 화면 아이콘을 지우고 다시 추가해야 새 이미지가 보인다(iOS 가 추가 시점에 저장). 하트는 앱 아이콘 원본 그라데이션(`#a855f7→#ec4899`)이고 색값을 추정해 바꾸지 않는다.
 

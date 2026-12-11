@@ -1796,3 +1796,12 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 전부 통과해도 `e2e/inline-edit-actions.spec.ts` 의 스크린샷 12장(약 190KB)은 올라간다(숨김 `.last-run.json` 제외) — 작아서 그대로 둠.
 - 검증: 첫 시도만 실패하는 임시 스펙으로 PR CI 실행 → 잡 success(121 passed, 1 flaky)·artifact 업로드(trace.zip 포함), 사용자가 artifact 를 내려받아 trace 뷰어에서 `/` → `/lock` 이동·오류 표시 확인(261207). 임시 스펙은 revert 후 머지. PR CI(Lint·Unit·Build, E2E, Vercel)·머지 후 main CI 통과(main push 에서도 artifact 업로드 확인).
 - 남은 확인: 2001행 테스트가 재발하면 artifact 의 trace 로 원인 진단(CURRENT_STATE 진행 중 항목).
+
+---
+
+## 2026-12-11 — 리포 표준 v2026-12-11.2 적용 (.gitignore = PR #210)
+
+- `CLAUDE.md` 재구성: 리포 정보 → 리포 전용 규칙 → 공통 작업 규칙(표준 블록). 이 파일이 규칙의 단일 출처이고 핸드오프 문서와 다르면 `CLAUDE.md` 를 따른다.
+- `AGENTS.md` 를 표준 형식(Codex 전용 차이만)으로 정리, 기기별 로컬 환경 표를 CURRENT_STATE 에서 `CLAUDE.md` "리포 정보"로 이동(CURRENT_STATE 에는 포인터만). 위 문서 변경은 main 에 문서 직접 커밋.
+- `.gitignore` 표준 5절 묶음(`.claude/*` + `!.claude/skills/`·`!.claude/launch.json`) 적용 — PR #210. 검증: `git check-ignore` 로 `settings.local.json` 무시·`launch.json`/`skills/` 추적 확인, PR CI·main CI 통과.
+- 남은 확인: PROJECT_CONTEXT·CHANGELOG 본문의 커밋 해시 표기 등 정리는 별도 작업, 전역 `~/.claude/CLAUDE.md` 공통 블록 교체 필요.

@@ -55,5 +55,8 @@ next-env.d.ts
 # 리전 이전 dump 산출물 (scripts/region-migration) — 커밋 금지
 /.migration/
 
-# Claude Code worktrees (세션별 작업 폴더 — CLAUDE.md 동시 세션 안전 규칙)
-/.claude/worktrees/
+# Claude Code: skills/ 와 launch.json 만 버전관리 (기기별 설정·worktree 제외)
+# .claude/ 가 아니라 .claude/* 로 적어야 아래 ! 예외가 동작한다
+.claude/*
+!.claude/skills/
+!.claude/launch.json

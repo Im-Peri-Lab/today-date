@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-마지막 업데이트: 2026-12-11 (PR #210 반영)
+마지막 업데이트: 2026-12-14 (PR #210 반영)
 
 ## 리스크·미확인
 - E2E 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목…" 간헐 실패 1회(261202) — 재발하면 CI artifact 의 trace 로 진단 → CHANGELOG 2026-12-07(PR #209)
@@ -37,6 +37,7 @@ Capacitor 네이티브 앱은 출시 계획이 없어 보류(`main` 미머지).
 - `chore/capacitor-init` — Capacitor 네이티브 셸, 보류. 출시를 정하면 최신 `main` 에서 새로 설정하고 필요한 커밋·에셋만 이 브랜치에서 가져온다(보류 1번)
 - `wip/capacitor-app-id-change` — 보존용, 머지 대상 아님(`project.pbxproj` `DEVELOPMENT_TEAM` 2줄)
 - `diag/loading-server-timing` — 머지 금지·재측정용 Server-Timing 계측. 재측정 시 `main` 위로 rebase 후 Preview
+- `claude/nice-shannon-pxpyek` — 뒤로가기 1회에 열린 다이얼로그·시트만 닫기(12-02, PR 없음, main에 없는 고유 변경, 충돌 없음) — 진행 여부 미결정
 
 ## 배포 상태
 - 플랫폼: Vercel, Production `https://today-date-seven.vercel.app`, 함수 리전 `icn1`(`vercel.json`, 미들웨어는 엣지)

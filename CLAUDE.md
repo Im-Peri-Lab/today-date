@@ -26,6 +26,23 @@
 
 ## 리포 전용 규칙·함정
 
+### 읽는 순서
+1. `CLAUDE.md`(이 파일)
+2. `docs/handoff/CURRENT_STATE.md`
+3. 필요할 때 `docs/handoff/PROJECT_CONTEXT.md`(원칙·교훈)
+4. 화면 작업이면 today-date-design 스킬(`.claude/skills/today-date-design/SKILL.md`)
+5. 과거 판단 근거가 필요할 때만 `docs/handoff/CHANGELOG.md`
+
+### 화면 작업
+- 스타일 값(색·간격·아이콘·타이포)은 today-date-design 스킬에서 읽어 적용한다. 색·간격을 임의로 추가하지 않고 최소 수정한다.
+- 모바일/데스크톱 × 라이트/다크를 모두 확인한다. 필요하면 computed value·스크린샷·픽셀 샘플링으로 실측한다.
+- 앱 라우트는 backtick 으로 감싼다(예: `` `/list` ``, `` `/activities/new` ``) — 감싸지 않으면 `/list` 가 슬래시 명령으로 오인될 수 있다.
+
+### 문서 작성
+- CHANGELOG 항목은 5~8줄로 쓴다: PR 번호·핵심 변경 한 줄·영향받은 화면/기능명(코드 심볼 아님)·검증 결과만. 원인·근거·시행착오 서사는 PROJECT_CONTEXT §20 교훈에만 쓰고, §20 에 실제로 교훈이 있을 때만 항목 끝에 "→ PROJECT_CONTEXT §20 참조"를 단다(빈 포인터 금지). 한 브랜치의 후속 커밋은 최초 항목 하나에 합친다.
+- 정확한 값·구조 스펙(컬럼명·enum·props·필드 순서·px·토큰)은 today-date-design 스킬에만 쓰고, CHANGELOG·PROJECT_CONTEXT 에는 "→ SKILL §x" 포인터만 둔다.
+- PROJECT_CONTEXT 의 원칙·결정을 바꾸면 CHANGELOG 에 `## YYYY-MM-DD — Context Change Record: <요약>` 항목을 남긴다(변경 내용·변경 이유·영향받는 영역).
+
 ### 동시 세션 안전(261120 사고, PR #171 → PROJECT_CONTEXT §20)
 같은 작업 폴더를 여러 세션이 함께 쓰면 브랜치가 서로 바뀐다.
 - 새 브랜치 작업은 전용 worktree(`.claude/worktrees/<이름>`, `git worktree add -b <브랜치> .claude/worktrees/<이름> origin/main`)에서 한다. 원래 작업 폴더의 브랜치는 바꾸지 않는다.
@@ -38,6 +55,7 @@
 
 ### 머지 후 처리
 - main 동기화: `git fetch origin main` 후 로컬 `main` 을 `origin/main` 에 맞춘다. 원래 작업 폴더의 브랜치는 바꾸지 않는다(동시 세션 안전 규칙).
+- main 머지 후 Vercel Production 배포가 Ready 인지 확인해 보고한다.
 - handoff 문서에 검증 결과·남은 확인 사항을 기록한다. 규칙이 바뀌었으면 today-date-design 스킬 문서도 함께 갱신한다.
 
 <!-- BEGIN 공통 작업 규칙 v2026-12-11.2 · 모든 리포와 전역 ~/.claude/CLAUDE.md 에 같은 문구로 둔다. 리포마다 다른 값은 "리포 정보"에 둔다. 이 블록 안은 리포에서 고치지 않는다 -->

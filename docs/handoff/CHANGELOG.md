@@ -1,8 +1,11 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-07 (PR #209 CI E2E trace artifact 업로드, PR #208 시간 지정 일정 `.ics` TZID=Asia/Seoul, PR #207 시간 지정 일정 길이 120분→60분, 261207 실기기 확인 반영·보류 23 종결·보류 29 등록, PR #206 세션 확인 5분 쿠키 창·보류 27 해소, 시드니 정리 종결·미들웨어 SIN 경유 보류 등록, PR #204 설정 메뉴 목록 e2e 안정화 반영, PR #203 리포 CLAUDE.md 작업 흐름 반영, PR #202 설정 메뉴 sticky hover 수정 반영, PR #198 카드 메뉴 카테고리 변경 반영, PR #197 오락 카테고리 반영, PR #196 반영, PR #134~#194 반영, 보류 12 종결, 홈 모바일 카드 개편)**
+> **마지막 업데이트: 2026-12-14**
 
-> 260531~261122 핸드오프 전체를 날짜순으로 기록한 변경 이력입니다. 새 AI는 일반적으로 `PROJECT_CONTEXT.md`와 `CURRENT_STATE.md`만 먼저 읽고, 과거 판단 근거가 필요할 때 이 문서를 참고하세요.
+> Today Date 의 변경 이력이다. 무엇이 언제 바뀌었는지를 PR 번호 기준으로 날짜순으로 남긴다 — 과거 판단 근거가 필요할 때 읽는다.
+>
+> - 2026-12-11 이전 항목은 예전 형식(커밋 해시·긴 서술 포함)이며 다시 쓰지 않는다.
+> - 삭제 브랜치 복구용 SHA는 해시 금지 규칙의 예외다.
 
 ---
 
@@ -498,7 +501,7 @@
 - 활동 카테고리 개편 (PR #78 squash `266c30d`) — `feature/activity-category-rework`: 카테고리를 레저·체험·문화·축제·자연·여행·미분류 7종으로 재편, 등록/편집 폼·`/list` 필터·카드 아이콘에 반영. `npm run build`/`npm run lint` PASS, Supabase 원격 적용·재분류 검증 완료
 - 장소 카테고리 개편 (PR #79 squash `167338e`) — `feature/place-category-rework`: 카테고리에 고기를 추가하고 한식 일부를 재분류, 최종 9종 확정. 카테고리 API의 stale 캐시 버그도 함께 수정. `npm run build`/`npm run lint` PASS, Supabase 원격 적용·검증 완료
 - 최상위 타입 표시 라벨 rename (PR #80 squash `fd5963f`) — `feature/type-name-rework`: 활동→액티비티, 장소→다이닝으로 앱 전체 표시 텍스트 변경(DB·라우트·변수명은 무변경). `npm run build`/`npm run lint` PASS, 전수 grep 감사로 잔존 문자열 없음 확인
-- 배경·설계 근거 → PROJECT_CONTEXT §5·§20
+- 배경·설계 근거 → PROJECT_CONTEXT §20, CURRENT_STATE "현재 기능"
 
 ---
 
@@ -506,7 +509,7 @@
 
 - 활동 실내/실외 속성 추가 (PR #81 squash `706c917`) — `feature/activity-indoor-outdoor`: `location_type` 필드를 활동 전용 필수값으로 신규 도입, 등록/수정 폼·상세 화면·`/list` 필터·카드 배지에 반영. `npm run build`/`npm run lint` PASS, 기존 데이터 재분류·제약 적용까지 Supabase 원격 검증 완료
 - 다이닝 카드 정보 줄 위치 폴백 (PR #82 squash `bdbdc47`) — `claude/dining-card-memo-location-2zjso7`: 다이닝 카드 정보 줄이 메모 없을 때 위치를 대신 보여주도록 액티비티 카드와 동일하게 맞춤. 빌드·린트·타입체크 PASS
-- 배경·설계 근거 → PROJECT_CONTEXT §5·§11·§12·§20
+- 배경·설계 근거 → PROJECT_CONTEXT §11·§12·§20, CURRENT_STATE "현재 기능"
 
 ---
 
@@ -542,7 +545,7 @@
 - 추천위저드 History/URL 동기화 공통화 (PR #94 squash `b91b056`) — 활동·다이닝 위저드에 중복돼 있던 URL↔state 동기화·History API·결과 캐시 복원 로직을 공통 훅/유틸로 추출. URL 파라미터·캐시 정책·사용자 동작 무변경. test(45)/build/E2E PASS
 - 폼-API 입력 검증 정합화 (PR #95 squash `f2055eb`) — activities·places API 입력 검증 스키마를 공유 모듈로 통합, GET 쿼리 검증 추가, 잘못된 입력을 500 대신 400으로 통일. 폼 submit 에러 처리도 안전화. tsc/lint/test(81)/build/E2E PASS
 - 핸드오프 문서(CURRENT_STATE·CHANGELOG·PROJECT_CONTEXT) 오늘자 반영 (PR #96·#97, 문서 전용)
-- 현재 상태 → PROJECT_CONTEXT §2·§5
+- 현재 상태 → PROJECT_CONTEXT §2, CURRENT_STATE "현재 기능"
 
 ---
 
@@ -553,7 +556,7 @@
 - 다크 hover 진단 + 기술 백로그 그룹 1 종결 (PR #101 squash `b197944`) — 전수 진단 결과 "다크 hover 2계열 분리 검토" 항목은 실제 통일 대상이 없었음을 확인: `.iconBtn`/`.headerNavBtn`/`.dialogCloseBtn`/`.editGhostBtn`/`.mapActionBtn`의 다크 hover가 라이트와 다른 토큰(중성→accent)을 쓰는 건 SKILL §5-A가 이미 확정한 의도된 구분, `.detailDeleteBtn` 텍스트색이 다크에서도 고정인 것도 §5-B가 이미 명시한 설계. Playwright 실제 렌더 픽셀 샘플링으로 실측한 결과(라이트 CR≈3.18/다크 CR≈4.37)도 다크 쪽 접근성 문제를 뒷받침하지 않음. 코드 동작 변경 없이 각 규칙에 SKILL §5-A 참조 주석만 보강. 유일한 실제 조치는 코드베이스에 마지막까지 남아있던 dead Tailwind `dark:` 클래스 — 미사용 컴포넌트 `select.tsx`/`tabs.tsx`를 삭제해 완전히 제거. SKILL §5-B의 stale 수치(`.detailDeleteBtn` 라이트 hover 표 `/0.15`로 남아있던 것 — PR #93에서 실제로는 `/0.1`로 바뀐 뒤 표 갱신 누락)도 함께 정정. lint/tsc/test(81)/build PASS
 - 기술 백로그 그룹 3 실측·처리 (PR #103 squash `a89817e`) — `chore/card-grid-decision-and-badge-spacing-token`: PROJECT_CONTEXT §19 그룹 3의 위저드 h1 수렴·카드 그리드 통합·spacing 토큰 표준화·`/list` 서버 prefetch 4건을 Playwright 렌더 측정으로 실측·분류. 위저드 h1은 stale로 종결, `/list` prefetch는 SKILL §12 확정 규칙과 충돌해 보류. 카드 그리드는 사용자 확인 후 의도된 예외로 SKILL §3-B 신규 문서화(코드 변경 없음), spacing 토큰은 `.mealBadge`/`.visitedTag`의 padding만 `--s-badge-padding-*-info`/`-status` 토큰으로 승격(값 무변경, light/dark computed style로 픽셀 불변 확인, PR #71 역할 분리 유지·병합 없음). lint/test(81)/build PASS
 - 핸드오프 문서(PROJECT_CONTEXT·CURRENT_STATE·CHANGELOG) + SKILL.md 오늘자 반영
-- 배경·진단 근거 → PROJECT_CONTEXT §5·§12·§19·§20
+- 배경·진단 근거 → PROJECT_CONTEXT §12·§19·§20, CURRENT_STATE "현재 기능"
 
 ---
 
@@ -570,7 +573,7 @@
 - 되돌리기 확인 다이얼로그 통일 (PR #108 squash `70b7d09`) — `fix/revert-to-wishlist-consistency`: "가보고 싶은 곳으로 되돌리기"가 `ActivityDetail.tsx`에만 확인 다이얼로그를 갖고 `ActivityCard`/`PlaceDetail`/`PlaceCard` ⋮ 메뉴 3곳은 곧장 실행되던 불일치를 사용자 스크린샷 관찰로 진단(삭제 확인엔 있는 공유 컴포넌트가 되돌리기엔 없어 개별 구현마다 갈려 있었음). `RevertConfirmDialog` 공유 컴포넌트로 4곳 통일하고, patch도 4곳 모두 `{ status: 'wishlist' }`만 전송해 별점/후기/방문일을 보존(재전환 시 `VisitedDialog`가 프리필)하도록 정정. 다이얼로그 문구는 사용자 확인을 거쳐 "방문기록(방문일, 별점, 후기)이 모두 삭제됩니다."로 확정
 - SKILL.md §4-A(다이얼로그 출처)·§4-B(필드 보존 정정)·§10-H(문구)·§12-A(스피너 위치: 트리거 아닌 다이얼로그 확정 버튼) 갱신
 - `tsc`/`eslint`/`next build` PASS. 브라우저 실행 검증은 `.env.local`(Supabase) 부재로 세션 환경에서 미실행, 코드 리뷰로 대체 확인
-- 배경 → PROJECT_CONTEXT §5
+- 현재 상태 → CURRENT_STATE "현재 기능"
 - 후속 확인(261122): 4개 지점 모두 다이얼로그 노출 → 확인 → 재전환 시 기존 별점·후기·방문일 프리필까지 사용자 실기기 확인 완료.
 
 ---
@@ -699,7 +702,7 @@
 - PAIRED일 때만 삼선 메뉴에 "파트너" 항목이 보이고 `/partner/info`가 "세션 user_id가 아닌 나머지 한 명"의 이메일·가입일을 보여준다. 상대를 고르는 판정(`pickPartnerUser`)은 화면과 `/api/partner`가 공유하는 한 곳에 둠 — 후보가 정확히 1명이 아니면(SOLO·데이터 이상·비멤버 세션) null로 닫아 남의 이메일을 고르지 않는다. 초대 화면(`/partner`)이 PAIRED를 홈으로 되돌리는 것과 대칭으로, 이 화면은 상대가 없으면 홈으로 되돌림.
 - **초대 진입점 → 상태 안내 배너로 표면 분리(후속 커밋)** — 카드 표면(흰 면+그림자+hover 부상)을 쓰는 동안은 추천 CTA·통계 행과 대등한 "기능 버튼"으로 읽혔다. accent 틴트 면 + 틴트 보더, 그림자·부상 없는 `styles.notice`로 분리하고 자리도 CTA **위**(제목 바로 아래)로 올림. 문구도 상태를 먼저 말함: "아직 혼자 쓰고 있어요" / "파트너를 초대해 함께 위시리스트를 쌓아보세요". 새 색은 만들지 않고 인증 화면 초대 안내 배너(`auth.module.css .inviteNotice`)의 값을 `--s-notice-bg`/`--s-notice-line` 토큰으로 `.page` 스코프에 들여옴(`--s-accent-soft-bg`를 그대로 못 쓰는 이유는 다크값 `#573f7f`가 칩 크기 기준이라 배너 면적에서 과하게 뜨기 때문). 패스코드 공유 안내도 배너 언어로 통일: 초대 발송 전 폼과, 발송 직후("이제 패스코드를 알려주세요")·초대 메일 양쪽에서 같은 사실을 말함(초대 메일에는 패스코드가 안 담기므로 초대자가 직접 알려주지 않으면 파트너가 링크를 수락해도 로그인 못 함).
 - SKILL.md §5-C(신규, 상태 안내 배너) 반영. 검증: `isolation.spec.ts`에 PAIRED 두 세션 교차 확인(A→B/B→A, 화면+API 양쪽)과 SOLO 미노출·401 시나리오, 메뉴 로그아웃 회귀.
-- 배경·설계 근거 → PROJECT_CONTEXT §5·§19, SKILL §5-C
+- 배경·설계 근거 → PROJECT_CONTEXT §19, SKILL §5-C, CURRENT_STATE "현재 기능"
 
 ---
 
@@ -736,7 +739,7 @@
 
 - PR #128(머지 커밋 `238d3de` — 예외적으로 squash 아닌 일반 머지) — `users.nickname` 컬럼(016) 추가, `PATCH /api/account` 신규, `/account`("내 정보")·`/partner/info`("파트너 정보") 신규/통일.
 - 검증: `npm run ci`(lint/vitest/build) 통과, 실 계정 대상 Playwright 스크린샷 확인(라이트/다크/모바일/데스크탑).
-- 배경·설계 근거·교훈 → PROJECT_CONTEXT §5(인증 F-01)·§20
+- 배경·설계 근거·교훈 → PROJECT_CONTEXT §20, CURRENT_STATE "현재 기능"(인증·계정)
 
 ---
 
@@ -1327,14 +1330,8 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 
 ## 2026-11-20 v3 — 동시 세션 안전 규칙(리포 `CLAUDE.md` 신설) + worktree 정리 (PR #172)
 
-### 변경
-- **리포 루트 `CLAUDE.md` 신설**(이전에는 추적 중인 지침 파일 없음): 핸드오프 문서·디자인 스킬 위치 안내 + "동시 세션 안전 규칙" 4개 — ① 새 브랜치 작업은 전용 worktree(`.claude/worktrees/<이름>`, `.git/info/exclude` 로 이미 무시됨)에서, 원래 작업 폴더의 브랜치는 바꾸지 않음 ② 커밋·푸시 직전 `git branch --show-current` 확인, 다르거나 내가 수정하지 않은 변경이 보이면 멈추고 보고, 푸시 후 `git ls-remote` 로 원격 SHA 확인 ③ 포트 3000 사용 중이면 다른 포트, worktree 에는 `.env.local` 이 없으니 필요하면 보고 ④ 머지 후 내가 만든 worktree 만 제거. 배경은 2026-11-20 v2 의 브랜치 꼬임 사고.
-- **worktree 정리(코드 변경 없음, PR 밖에서 진행)**: 남아 있던 detached worktree 2개를 보존 후 제거.
-  - `capacitor-app-id-change`(detached `e159d31`, `chore/capacitor-init` 포함) — 커밋 안 된 `project.pbxproj`(`DEVELOPMENT_TEAM` 2줄, 같은 값이 이미 `origin/chore/capacitor-init` 에 공개)를 `wip/capacitor-app-id-change`(`9c56088`)로 커밋·푸시. 추적 안 하는 `swiftpm/Package.resolved`(Xcode 재생성)·`.agents/` SKILL 사본(`ace0e3c` 와 동일)은 커밋하지 않고 함께 제거.
-  - `undo-dialog-diagnosis`(detached `a715202`, 어느 브랜치에도 없던 커밋) — `backup/undo-dialog-diagnosis` 브랜치를 붙여 푸시.
-
-### 검증
-- 문서만 변경(코드 없음). 사용자 diff 확인 후 진행.
+- 리포 루트 `CLAUDE.md` 를 새로 만들고 동시 세션 안전 규칙을 넣었다. 계기는 2026-11-20 v2 의 브랜치 꼬임 사고. 규칙 → `CLAUDE.md` "동시 세션 안전".
+- worktree 정리(코드 변경 없음): 남아 있던 detached worktree 2개를 브랜치(`wip/capacitor-app-id-change`, `backup/undo-dialog-diagnosis`)로 보존한 뒤 제거. 문서만 변경.
 
 ## 2026-11-20 — Android PWA 로딩 화면 앱 이름 문구 숨김: manifest name "\u200B" (PR #173)
 
@@ -1558,7 +1555,7 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 대상은 `public` 스키마만(Supabase Auth·Storage 사용 0건).
 
 ### 변경
-- 새 프로젝트 `zptouznrtacmjbcoikxw`(서울 `ap-northeast-2`, Postgres 17)에 운영 DB 를 dump→restore(Supabase 공식 "Backup and Restore using CLI" 기준). 001~021 마이그레이션 재실행 없음, id·`session_version` 값 그대로 → 기존 세션 쿠키 유지.
+- 새 프로젝트 `<20자 ref>`(서울 `ap-northeast-2`, Postgres 17)에 운영 DB 를 dump→restore(Supabase 공식 "Backup and Restore using CLI" 기준). 001~021 마이그레이션 재실행 없음, id·`session_version` 값 그대로 → 기존 세션 쿠키 유지.
 - `vercel.json` `regions` `syd1` → `icn1`. Vercel 환경변수는 Preview·Production 모두 서울(Production 교체는 사용자).
 - `scripts/region-migration/` — `dump.sh`(시드니 읽기 전용)·`restore.sh`(최초 1회)·`reload-data.sh`(데이터만 재적재)·`verify.sh`/`verify.sql`(양쪽 diff). 사용법 → 같은 폴더 `README.md`.
 - 새 프로젝트 기본 함수 `public.rls_auto_enable()`(SECURITY DEFINER) 실행 권한을 `PUBLIC, anon, authenticated` 에서 회수 — Security Advisor WARN 2건이 시드니에 없던 차이로 생겨서. 함수·이벤트 트리거는 유지.
@@ -1755,13 +1752,10 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - 운영 메모: 지정 브랜치명 `fix/settings-list-stuck-active-state` 생성이 권한 정책에 막혀 세션 브랜치 `claude/settings-list-stuck-active-state-kmg1rt` 로 진행. 원격 브랜치는 머지 시 자동 삭제.
 - 남은 확인: 없음. 범위 밖 참고 — 리스트 행이 아닌 `.textLink`·`.backLink`·`.tab`·`.chipActive`·`.optionActive`·`.dateClear`·`.fab` 의 `:hover` 도 `(hover: hover)` 가드 밖(별도 트랙 후보).
 
-## 2026-12-02 — 리포 CLAUDE.md 에 Track A/B·마무리 체인 규칙화 (PR #203, 머지 `e5964c0`)
+## 2026-12-02 — 리포 CLAUDE.md 에 Track A/B·마무리 체인 규칙화 (PR #203)
 
-- 배경: 모바일 앱(클라우드) 세션에는 전역 `~/.claude/CLAUDE.md` 가 적용되지 않아 "확인 완료" 후 마무리 체인이 PR 생성에서 멈췄다. 전역 원문은 세션에서 확인 불가 → 사용자 승인으로 coding-agent-director 스킬의 Track·체인 정의를 출처로 반영.
-- 추가(`CLAUDE.md` "작업 흐름 — Track A / Track B"): Track A(로컬)·B(Preview) 단계와 확인 지점, `.env.local` 없으면 Track B 전환, Hypothesis/Branch Instruction 처리. 브랜치명 — 클라우드 강제 지정·생성 차단은 멈춤 사유가 아니라 세션 브랜치로 계속(보고에 지정명·실제명), 머지된 세션 브랜치는 최신 `origin/main` 으로 리셋, 원격 동명 브랜치는 force push 대신 보고. 마무리 체인 6단계 — "확인 완료" 한 마디로 커밋·푸시 → PR·CI → 스쿼시 머지·브랜치 삭제·main 동기화(원래 폴더 브랜치는 안 바꿈) → **머지 후 main CI 확인**(실패 시 자동 수정 없이 보고) → handoff main 반영 → 보고. 멈춤은 CI 실패·대체 수단 없는 권한 차단만.
-- 검증: 1차 PR CI 에서 E2E "설정 메뉴 목록"(`isolation.spec.ts` 2539·2549) 2건 실패 → 규칙대로 멈추고 보고. 문서만 바뀐 PR 이고 같은 앱 코드가 다른 실행에서 통과해 불안정 테스트로 판단. 체인 단계 추가 커밋의 새 CI(Lint·Unit·Build, E2E, Vercel) 통과, 머지 후 main push CI 통과.
-- PR #202 정정: 머지 커밋 `84669a0` 의 main push CI 가 같은 "설정 메뉴 목록" e2e 3건(2524·2539·2549)으로 실패했으나 당시 확인하지 않았다(다음 문서 커밋 `5f2cc2d` 는 통과). 이번 체인 4단계 추가의 계기.
-- 남은 확인: "설정 메뉴 목록" e2e 불안정(PR #201 추가분, CI 에서 하위 화면 → `/settings` 이동·카테고리 화면 문구 대기 시간 초과) 원인 진단 — 별도 Track A 후보. 테스트 skip 금지.
+- `CLAUDE.md` 에 Track A/B 작업 흐름과 마무리 체인(머지 후 main CI 확인 포함)을 넣었다. 계기: 클라우드 세션에는 전역 `~/.claude/CLAUDE.md` 가 적용되지 않아 체인이 PR 생성에서 멈췄고, PR #202 머지 후 main CI 실패("설정 메뉴 목록" e2e)를 확인하지 않았다. 규칙 → `CLAUDE.md` "공통 작업 규칙".
+- 검증: 1차 PR CI 의 "설정 메뉴 목록" e2e 실패는 불안정 테스트로 판단(PR #204 에서 수정), 재실행 CI·머지 후 main CI 통과.
 
 ## 2026-12-02 — "설정 메뉴 목록" e2e 간헐 실패 수정 (PR #204, 머지 `c84544d`)
 
@@ -1774,7 +1768,7 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 
 ## 2026-12-03 — 시드니 Supabase 정리 종결 + 미들웨어 SIN 경유 보류 등록 (PR #205, 머지 `38c2a54`, 문서만)
 
-- 보류 26 종결: 2026-12-02 시드니 Supabase 프로젝트 `xxqfiipzljkjstkgtawj` 삭제, 2026-12-03 로컬 dump(`.migration/`)·`.env.migration` 삭제 완료, keep-alive 는 서울로 전환. PR #184 롤백 경로 소멸. PROJECT_CONTEXT §2 시드니 보관 문구 정리.
+- 보류 26 종결: 2026-12-02 시드니 Supabase 프로젝트(`<20자 ref>`) 삭제, 2026-12-03 로컬 dump(`.migration/`)·`.env.migration` 삭제 완료, keep-alive 는 서울로 전환. PR #184 롤백 경로 소멸. PROJECT_CONTEXT §2 시드니 보관 문구 정리.
 - 보류 27 신규: 프로덕션에서 미들웨어(엣지) → Supabase 요청이 싱가포르(SIN) 경유로 들어가 조회 1회당 약 110~270ms. `app-ready` 없는 기기와 session_version 캐시 미스 시 영향. 대응 방향 미결정(261203 디렉터 측정).
 - 검증: PR CI(Lint·Unit·Build, E2E, Vercel) 통과 후 스쿼시 머지, 작업 브랜치 원격·로컬 삭제. 남은 확인: 개인 맥북 `.env.local` 이 시드니를 가리키는지(CURRENT_STATE 남은 작업 `.env.local` 항목) 미확인.
 

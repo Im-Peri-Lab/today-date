@@ -1846,6 +1846,67 @@ test.describe('캘린더 머리말 안내 · 일정 수정 토스트', () => {
     expect(await stored(page, SEEN_KEY)).toBe('1')
   })
 
+  // 뒤로가기 닫힘은 버튼 닫힘과 달리 캘린더 추가를 하지 않는다(공용 Dialog 의 onHistoryBack)
+  test('뒤로가기 1회: 안내만 닫히고 캘린더 추가 없음 → 다음 추가는 안내 없이 바로', async ({ page }) => {
+    await seed()
+    await loginAsA(page)
+    const titles = await captureCalendarTitles(page)
+    await page.goto('/')
+    await page.goto(`/activities/${ACT_ID}`)
+
+    await page.getByRole('button', { name: '캘린더에 추가' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('제목 앞에 붙일 문구 (선택)').fill('[뒤로로 닫음] ')
+    await page.evaluate(() => window.history.back())
+    await expect(dialog).toBeHidden()
+    await page.waitForTimeout(800)
+
+    expect(titles.length).toBe(0)
+    expect(new URL(page.url()).pathname).toBe(`/activities/${ACT_ID}`)
+    expect(await stored(page, PREFIX_KEY)).toBeNull()
+    expect(await stored(page, SEEN_KEY)).toBe('1')
+
+    // 다이얼로그가 막힌 상태로 남지 않았다 — 다음 추가는 안내 없이 바로 진행
+    await page.getByRole('button', { name: '캘린더에 추가' }).click()
+    await expect.poll(() => titles.length).toBe(1)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(titles[0]).toBe('E2E 한강 피크닉')
+  })
+
+  test('기록 항목을 건너뛰어 화면을 떠나도(iOS 스와이프 건너뜀 재현) 캘린더 추가 없음', async ({ page }) => {
+    await seed()
+    await loginAsA(page)
+    const titles = await captureCalendarTitles(page)
+    // 제스처 없는 새 탭은 브라우저가 막을 수 있어, 요청이 아니라 "새 탭 열기 시도" 자체를 기록한다
+    await page.addInitScript(() => {
+      const w = window as unknown as { __newTabOpens: string[] }
+      w.__newTabOpens = []
+      const orig = HTMLAnchorElement.prototype.click
+      HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+        if (this.target === '_blank') {
+          w.__newTabOpens.push(this.href)
+          return
+        }
+        return orig.call(this)
+      }
+    })
+    // 실사용처럼 목록 → 카드 클릭(클라이언트 이동)으로 상세에 들어가야 같은 문서 안의 popstate 가 된다
+    await page.goto('/list?tab=activity')
+    await page.getByRole('link', { name: /E2E 한강 피크닉/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/activities/${ACT_ID}(\\?|$)`))
+
+    await page.getByRole('button', { name: '캘린더에 추가' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    // 다이얼로그 항목과 상세 항목을 한 번에 지나 이전 화면(목록)으로
+    await page.evaluate(() => window.history.go(-2))
+    await expect(page).toHaveURL(/\/list/)
+    await page.waitForTimeout(800)
+
+    expect(await page.evaluate(() => (window as unknown as { __newTabOpens: string[] }).__newTabOpens)).toEqual([])
+    expect(titles.length).toBe(0)
+    expect(await stored(page, PREFIX_KEY)).toBeNull()
+  })
+
   test('방문 예정: 처음 등록은 "추가", 기존 날짜를 바꾸면 "일정이 바뀌었어요" + "다시 추가"', async ({ page }) => {
     await seed()
     await loginAsA(page)

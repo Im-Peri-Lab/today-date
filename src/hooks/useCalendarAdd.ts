@@ -13,6 +13,7 @@ import { useCalendarTitlePrefix } from './useCalendarTitlePrefix'
  *   그 다이얼로그가 끝나는 순간 이어서 실행한다(사용자는 "추가"를 누른 것이므로 한 번 더 누르게 하지 않는다).
  *   다이얼로그의 저장/취소는 문구에만 적용되고 캘린더 추가는 항상 진행된다 — 저장이면 그 문구로,
  *   취소(X·Esc·바깥 탭 포함)면 문구 없이. 방금 저장한 문구는 훅 상태에 반영되기 전이라 직접 넘긴다.
+ *   뒤로가기·스와이프로 닫히면(onDismiss) 추가하지 않는다.
  * - prefixDialogProps: <CalendarTitlePrefixDialog {...prefixDialogProps} /> 에 그대로 펼친다.
  * 이벤트는 실행 시점에 만들어 항상 최신 머리말·origin 이 반영된다.
  */
@@ -53,6 +54,8 @@ export function useCalendarAdd(track: CalendarTrack) {
         setPendingItem(null)
         if (item) run(item, titlePrefix)
       },
+      // 뒤로가기·스와이프로 닫힘 — 이번 추가는 실행하지 않는다
+      onDismiss: () => setPendingItem(null),
     },
   }
 }

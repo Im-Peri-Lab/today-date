@@ -13,10 +13,19 @@ import styles from "../screens.module.css"
  * 모든 다이얼로그·바텀시트의 공용 루트. 열린 동안 history 항목을 하나 유지해 뒤로가기(Android
  * 버튼·제스처, iOS 스와이프) 1회에 이 다이얼로그만 닫는다(src/hooks/useDialogHistory.ts).
  * 뒤로가기 닫힘은 소비처의 onOpenChange(false) 로 전달되므로 저장 중 잠금 등 기존 가드가 그대로 적용된다.
+ * 단 onHistoryBack 을 주면 뒤로가기 닫힘(기록 항목이 건너뛰어져 화면을 떠나는 경우 포함)은 onOpenChange 대신
+ * 그것만 부른다 — 버튼 닫힘과 뒤로가기 닫힘의 후속 동작이 달라야 하는 다이얼로그용(CalendarTitlePrefixDialog).
  */
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
+function Dialog({
+  onHistoryBack,
+  ...props
+}: DialogPrimitive.Root.Props & { onHistoryBack?: () => void }) {
   const { open = false, onOpenChange } = props
   useDialogHistory(open, () => {
+    if (onHistoryBack) {
+      onHistoryBack()
+      return
+    }
     // 소비처는 첫 인자(open)만 사용한다. Base UI 이벤트 상세는 뒤로가기에 대응하는 값이 없어 비워 둔다.
     onOpenChange?.(false, undefined as unknown as DialogPrimitive.Root.ChangeEventDetails)
   })

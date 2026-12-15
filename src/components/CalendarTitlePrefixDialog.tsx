@@ -21,6 +21,8 @@ interface CalendarTitlePrefixDialogProps {
   open: boolean
   /** 끝난 뒤 이번 캘린더 추가에 쓸 문구 — 저장이면 입력한 문구, 취소(X·Esc·바깥 탭 포함)면 빈 문자열 */
   onResolve: (titlePrefix: string) => void
+  /** 뒤로가기·스와이프로 닫힘(화면을 떠나며 닫힘 포함) — 캘린더 추가 없이 끝낸다 */
+  onDismiss: () => void
 }
 
 /**
@@ -28,9 +30,11 @@ interface CalendarTitlePrefixDialogProps {
  * (우측 정렬, 취소 → 저장 순서, 기기 저장이라 "저장 중..." 없음). 버튼은 **문구를 저장할지 말지**만 정하고
  * 캘린더 추가는 어느 쪽이든 이어서 진행한다(useCalendarAdd) — 저장이면 그 문구로, 취소면 문구 없이.
  * X·Esc·바깥 탭은 취소와 같다. 입력 중인 값은 이 다이얼로그가 따로 들고 있다가 저장할 때만 반영한다.
+ * 뒤로가기·스와이프로 닫히면(iOS 가 기록 항목을 건너뛰어 화면을 떠나는 경우 포함) 문구도 저장하지 않고
+ * **캘린더 추가도 하지 않는다**(onDismiss) — 화면을 떠나는 중에 캘린더가 열리지 않게.
  * 어떻게 끝나든 "이미 봤음"을 남겨 다시 띄우지 않는다. 이후 변경은 설정 > 캘린더 제목 문구(/settings/calendar-title)에서 한다.
  */
-export function CalendarTitlePrefixDialog({ open, onResolve }: CalendarTitlePrefixDialogProps) {
+export function CalendarTitlePrefixDialog({ open, onResolve, onDismiss }: CalendarTitlePrefixDialogProps) {
   const { setPrefix, markIntroSeen } = useCalendarTitlePrefix()
   const [draft, setDraft] = useState('')
 
@@ -56,6 +60,10 @@ export function CalendarTitlePrefixDialog({ open, onResolve }: CalendarTitlePref
       onOpenChange={(next) => {
         // X·Esc·바깥 탭 = 취소
         if (!next) cancel()
+      }}
+      onHistoryBack={() => {
+        markIntroSeen()
+        onDismiss()
       }}
     >
       <DialogContent className="px-5 pt-6 pb-5">

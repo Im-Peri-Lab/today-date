@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT.md
 
-> **마지막 업데이트: 2026-12-14**
+> **마지막 업데이트: 2026-12-15**
 
 > Today Date 의 원칙·교훈 문서다. "왜, 어떤 원칙으로"만 담는다 — 작업 규칙은 `CLAUDE.md`, 정확한 값은 today-date-design 스킬, 현재 상태는 `CURRENT_STATE.md`, 이력은 `CHANGELOG.md`.
 
@@ -367,6 +367,7 @@ ActivityCard·PlaceCard 는 같은 정보 줄 우선순위·아이콘 매핑·�
 - 닫기 수단 → **SKILL §11**
 - 제목 스케일 → **SKILL §11-A**
 - 다크 식별성(오버레이·팝업) → **SKILL §11-B**
+- 뒤로가기 닫힘 → **SKILL §11-C**
 
 ---
 
@@ -671,6 +672,10 @@ ActivityCard·PlaceCard 는 같은 정보 줄 우선순위·아이콘 매핑·�
 - **Sentry 이벤트가 0건이면 코드보다 먼저 Vercel 환경변수 등록을 본다 — `NEXT_PUBLIC_*` 는 빌드 시점에 주입되므로 변수를 추가한 뒤에는 캐시 없이 재배포해야 한다(261123, PR #192).** 첫 Preview 에서 이벤트가 0건이었던 원인은 `NEXT_PUBLIC_SENTRY_DSN`·`SENTRY_*` 미등록이었다(진단 응답의 `hasEnvDsn`·`initialized` 로 확인). ① Next 14 에는 `onRequestError` 가 없고 API 라우트는 catch 에서 오류를 삼키므로 `reportError`(`src/lib/observability.ts`)로 직접 보낸다. 의도한 409 는 `logError`(로그만). ② flush 없이 응답해도 Vercel 에서 이벤트가 도착함을 실측했다(Sentry 가 라우트 핸들러를 감싸 `waitUntil` 로 flush) — 추가 `waitUntil` 불필요. ③ withSentryConfig 는 Next 14 에서 `instrumentationHook` 을 자동으로 켠다. ④ 프로덕션 서버 컴포넌트 오류의 자동 수집은 미검증.
 
 - **`reportError` 안에서 만든 Error 는 스택이 모두 같아 Sentry 가 서로 다른 지점의 오류를 한 이슈로 묶는다 — fingerprint 에 tag 를 넣는다(261123, PR #193).** 미리보기 쿼리 실패 4건이 개수 실패(서버 자동 수집) 이슈 TODAY-DATE-4 에 합쳐지고 제목이 마지막 이벤트로 바뀌었다. `reportError` 는 `fingerprint: ['{{ default }}', tag]` 를 지정한다(tag 는 `[GET /api/x]`·쿼리 이름). 또 서버 컴포넌트가 던진 오류는 서버에서 원래 메시지로 자동 수집되므로, 오류 경계의 클라이언트 `captureException` 은 `error.digest` 가 있으면 건너뛴다(`reportBoundaryError`) — 안 그러면 메시지가 가려진 중복 이슈가 생긴다. 의도한 거절(409·unique 23505)은 `logError`(로그만).
+
+- **iOS 뒤로 스와이프의 전환 표시(뒤 화면이 같이 밀려 보이는 모양)는 웹에서 바꿀 수 없고 브라우저마다 다르다(261215, PR #211).** iPhone Chrome 에서는 다이얼로그 뒤 화면까지 밀리는 듯 보였지만 결과는 다이얼로그만 닫혔고, Safari 는 모양이 달랐다. 스와이프 애니메이션은 브라우저가 그리므로 history 항목을 어떻게 쌓아도 모양은 못 고친다. → 그래서 앞으로 스와이프 관련 실기기 확인은 "결과(무엇이 닫히고 어느 화면에 남는가)"로 판정하고, 전환 표시의 어색함은 수용 한계로 두고 고치려 하지 않는다. 확인은 Safari·Chrome(·홈 화면 앱)을 각각 본다.
+
+- **닫기 버튼이 다음 동작을 이어서 진행하는 다이얼로그는 뒤로가기로 닫힐 때를 따로 처리해야 한다(261215, PR #211).** 공용 Dialog 의 뒤로가기 닫힘은 기본적으로 `onOpenChange(false)`(=X·취소)와 같아서, 취소여도 캘린더 추가를 진행하는 머리말 안내는 스와이프로 닫아도 캘린더가 열렸다. iOS Safari 가 제스처 없이 쌓은 기록 항목을 건너뛰면(WebKit 248303) 화면을 떠나는 중에 캘린더가 열릴 수도 있었다. 이 경로는 `page.goto` 로 들어간 e2e 에서는 popstate 가 오지 않아 재현되지 않았고, 목록에서 카드를 눌러 클라이언트 이동으로 들어가야 재현됐다. → 그래서 앞으로 닫힘에 후속 동작이 붙은 다이얼로그를 만들면 `onHistoryBack` 으로 뒤로가기 닫힘을 버튼 닫힘과 분리하고(후속 동작 없이 닫기), 뒤로가기 e2e 는 실사용처럼 클라이언트 이동으로 진입해 수정을 끈 상태에서 실패하는지까지 확인한다.
 
 ---
 

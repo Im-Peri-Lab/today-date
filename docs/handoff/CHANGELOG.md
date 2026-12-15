@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-> **마지막 업데이트: 2026-12-14**
+> **마지막 업데이트: 2026-12-15**
 
 > Today Date 의 변경 이력이다. 무엇이 언제 바뀌었는지를 PR 번호 기준으로 날짜순으로 남긴다 — 과거 판단 근거가 필요할 때 읽는다.
 >
@@ -1830,3 +1830,13 @@ PR #161 의 "+ 시간 추가" 버튼 → 탭하면 칸 펼침 → 다이닝 미�
 - `AGENTS.md` 를 표준 형식(Codex 전용 차이만)으로 정리, 기기별 로컬 환경 표를 CURRENT_STATE 에서 `CLAUDE.md` "리포 정보"로 이동(CURRENT_STATE 에는 포인터만). 위 문서 변경은 main 에 문서 직접 커밋.
 - `.gitignore` 표준 5절 묶음(`.claude/*` + `!.claude/skills/`·`!.claude/launch.json`) 적용 — PR #210. 검증: `git check-ignore` 로 `settings.local.json` 무시·`launch.json`/`skills/` 추적 확인, PR CI·main CI 통과.
 - 남은 확인: PROJECT_CONTEXT·CHANGELOG 본문의 커밋 해시 표기 등 정리는 별도 작업, 전역 `~/.claude/CLAUDE.md` 공통 블록 교체 필요.
+
+---
+
+## 2026-12-15 — 다이얼로그·시트 뒤로가기 1회 닫힘 (PR #211)
+
+- 모든 다이얼로그·바텀시트가 열린 동안 뒤로가기(Android 버튼·iOS 스와이프) 1회에 창만 닫히고 화면은 그대로 — 원격 브랜치 `claude/nice-shannon-pxpyek`(12-02) 변경을 최신 main 으로 옮김(코드 변경 없음, 원래 브랜치는 머지 후 삭제). → SKILL §11-C
+- 캘린더 머리말 안내만: 뒤로가기·스와이프로 닫히면(기록 항목 건너뜀 포함) 캘린더 추가를 하지 않음, 버튼 닫힘은 기존대로 추가 진행.
+- 영향: 카드 ⋮ 시트·삭제/되돌리기/예정일/방문 기록 확인창·홈 검색·카테고리 관리·계정 삭제·머리말 안내.
+- 검증: `npm run ci`·e2e 128 통과(뒤로가기 5개, 머리말 안내 뒤로가기·건너뜀 2개 — 수정을 끄면 실패 확인), PR CI·main CI·Production 배포 성공. iPhone 실기기 — Chrome 에서 뒤로가기 항목·머리말 A 경로, Safari 에서 머리말 B 경로·카테고리 변경 시트 정상.
+- 남은 확인: Android 실기기 미확인(e2e로 갈음). → PROJECT_CONTEXT §20 참조

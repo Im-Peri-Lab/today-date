@@ -1,8 +1,9 @@
 # CURRENT_STATE.md
 
-마지막 업데이트: 2026-12-14 (PR #210 반영)
+마지막 업데이트: 2026-12-15 (PR #211 반영)
 
 ## 리스크·미확인
+- 다이얼로그·시트 뒤로가기 닫힘: Android 실기기 미확인(e2e로 갈음) → CHANGELOG 2026-12-15(PR #211)
 - E2E 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목…" 간헐 실패 1회(261202) — 재발하면 CI artifact 의 trace 로 진단 → CHANGELOG 2026-12-07(PR #209)
 - `e2e/inline-edit-actions.spec.ts` 가 자체 `resetStub` 없이 db 스펙과 스텁을 공유 — 동시 리셋 시 coupleA 가 사라질 수 있는 구조, 실패 이력 없음(관찰만)
 - 로컬 `.env.local`(회사 노트북)과 Vercel Preview 는 운영 Supabase 를 그대로 쓴다 — 로컬·Preview 에서 등록·삭제하면 실제 데이터가 바뀐다
@@ -16,7 +17,7 @@
 
 ## 현재 단계
 커플 계정·카테고리 커플 소유·설정 화면까지 기능이 갖춰진 유지보수·점진 UX 개선 단계.
-최근 작업은 리포 표준 v2026-12-11.2 적용과 핸드오프 문서 정리. 다음 마이그레이션 번호 024.
+최근 작업은 다이얼로그·시트 뒤로가기 1회 닫힘(PR #211). 다음 마이그레이션 번호 024.
 Capacitor 네이티브 앱은 출시 계획이 없어 보류(`main` 미머지).
 
 ## 현재 기능
@@ -30,6 +31,7 @@ Capacitor 네이티브 앱은 출시 계획이 없어 보류(`main` 미머지).
 - 캘린더: 방문 예정·기록 추가(iOS·Android `.ics` — 시간 지정은 Asia/Seoul·60분, 카카오톡 인앱 intent, PC 구글 URL), 등록 직후 제안, 캘린더 제목 머리말 설정
 - 설정: 메뉴 목록(캘린더 제목 문구·카테고리 관리 하위 화면)
 - PWA: iOS 시작 이미지·`apple-touch-icon`, Android 로딩 화면 제목 숨김·하트 축소, standalone 상단 로딩바 3px
+- 다이얼로그·시트: 뒤로가기·스와이프 1회에 열린 창만 닫힘(머리말 안내는 캘린더 추가 없이 닫힘)
 - 품질·관측성: CI(lint·단위·build + E2E, PostgREST 스텁 실 라우트 e2e, 실패 trace artifact), Sentry(개인정보 제거, production 샘플 0.1)
 - 시드: 초기 데이터는 일회성 삽입, seed 스크립트 없음
 
@@ -37,13 +39,12 @@ Capacitor 네이티브 앱은 출시 계획이 없어 보류(`main` 미머지).
 - `chore/capacitor-init` — Capacitor 네이티브 셸, 보류. 출시를 정하면 최신 `main` 에서 새로 설정하고 필요한 커밋·에셋만 이 브랜치에서 가져온다(보류 1번)
 - `wip/capacitor-app-id-change` — 보존용, 머지 대상 아님(`project.pbxproj` `DEVELOPMENT_TEAM` 2줄)
 - `diag/loading-server-timing` — 머지 금지·재측정용 Server-Timing 계측. 재측정 시 `main` 위로 rebase 후 Preview
-- `claude/nice-shannon-pxpyek` — 뒤로가기 1회에 열린 다이얼로그·시트만 닫기(12-02, PR 없음, main에 없는 고유 변경, 충돌 없음) — 진행 여부 미결정
 
 ## 배포 상태
 - 플랫폼: Vercel, Production `https://today-date-seven.vercel.app`, 함수 리전 `icn1`(`vercel.json`, 미들웨어는 엣지)
 - DB: Supabase 서울 `ap-northeast-2`(프로젝트 ref `<20자 ref>`, 값은 Vercel 환경변수 `SUPABASE_URL`), Production·Preview 같은 프로젝트
 - 마이그레이션: 023 까지 원격 적용, 다음 번호 024
-- `main`: PR #210 까지 반영
+- `main`: PR #211 까지 반영
 
 ## 남은 작업
 보류 번호는 다른 문서가 참조하므로 바꾸지 않는다(종결 번호는 비워 둔다).

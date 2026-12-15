@@ -4,6 +4,7 @@
 
 ## 리스크·미확인
 - 다이얼로그·시트 뒤로가기 닫힘: Android 실기기 미확인(e2e로 갈음) → CHANGELOG 2026-12-15(PR #211)
+- 다이얼로그 뒤로가기(PR #211) — iPhone 홈 화면 앱(standalone) 미확인(Safari·Chrome은 확인)
 - E2E 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목…" 간헐 실패 1회(261202) — 재발하면 CI artifact 의 trace 로 진단 → CHANGELOG 2026-12-07(PR #209)
 - `e2e/inline-edit-actions.spec.ts` 가 자체 `resetStub` 없이 db 스펙과 스텁을 공유 — 동시 리셋 시 coupleA 가 사라질 수 있는 구조, 실패 이력 없음(관찰만)
 - 로컬 `.env.local`(회사 노트북)과 Vercel Preview 는 운영 Supabase 를 그대로 쓴다 — 로컬·Preview 에서 등록·삭제하면 실제 데이터가 바뀐다

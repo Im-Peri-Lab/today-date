@@ -6,7 +6,7 @@
 - 다이얼로그·시트 뒤로가기 닫힘: Android 실기기 미확인(e2e로 갈음) → CHANGELOG 2026-12-15(PR #211)
 - E2E 2001행 "캘린더 제안 · 등록 직후 상세 › 계속 등록으로 저장한 항목…" 간헐 실패 1회(261202) — 재발하면 CI artifact 의 trace 로 진단 → CHANGELOG 2026-12-07(PR #209)
 - `e2e/inline-edit-actions.spec.ts` 가 자체 `resetStub` 없이 db 스펙과 스텁을 공유 — 동시 리셋 시 coupleA 가 사라질 수 있는 구조, 실패 이력 없음(관찰만)
-- 로컬 `.env.local`(회사 노트북)과 Vercel Preview 는 운영 Supabase 를 그대로 쓴다 — 로컬·Preview 에서 등록·삭제하면 실제 데이터가 바뀐다
+- 로컬 `.env.local`(회사·개인 맥북 모두)과 Vercel Preview 는 운영 Supabase 를 그대로 쓴다 — 로컬·Preview 에서 등록·삭제하면 실제 데이터가 바뀐다
 - 카테고리 관리 드래그 정렬: Android 실기기 터치 미확인(PC·iOS 확인)
 - 카드 ⋮ "카테고리 변경": 실기기 확인 대기
 - 넓은 화면 홈 카드 미리보기: iPad 실기기 미확인

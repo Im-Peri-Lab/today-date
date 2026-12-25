@@ -1,6 +1,6 @@
 # CURRENT_STATE.md
 
-마지막 업데이트: 2026-12-16 (PR #211 반영)
+마지막 업데이트: 2026-12-25 (PR #211 반영, 진단 브랜치 추가)
 
 ## 리스크·미확인
 - 다이얼로그·시트 뒤로가기 닫힘: Android 실기기 미확인(e2e로 갈음) → CHANGELOG 2026-12-15(PR #211)
@@ -38,7 +38,8 @@ Capacitor 네이티브 앱은 출시 계획이 없어 보류(`main` 미머지).
 ## 열린 브랜치
 - `chore/capacitor-init` — Capacitor 네이티브 셸, 보류. 출시를 정하면 최신 `main` 에서 새로 설정하고 필요한 커밋·에셋만 이 브랜치에서 가져온다(보류 1번)
 - `wip/capacitor-app-id-change` — 보존용, 머지 대상 아님(`project.pbxproj` `DEVELOPMENT_TEAM` 2줄)
-- `diag/loading-server-timing` — 머지 금지·재측정용 Server-Timing 계측. 재측정 시 `main` 위로 rebase 후 Preview
+- `diag/loading-server-timing` — 머지 금지·참고용 Server-Timing 계측. 현재 `main` 과 공통 조상이 없어 rebase 불가 — 필요한 계측은 최신 `main` 위에 다시 옮긴다
+- `claude/project-thread-wpu41t`(지정명 `diag/home-coldstart-timing`) — 머지 금지·재측정용. 홈 서버 렌더 구간 + 콜드 표식 로그(보류 28 진단)
 
 ## 배포 상태
 - 플랫폼: Vercel, Production `https://today-date-seven.vercel.app`, 함수 리전 `icn1`(`vercel.json`, 미들웨어는 엣지)

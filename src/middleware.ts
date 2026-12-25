@@ -5,6 +5,7 @@ import { checkSessionVersion, type SessionVersionCheck } from '@/lib/auth/sessio
 import { isWithinCheckWindow, resealWithCheckedAt } from '@/lib/auth/sessionCheckWindow'
 import { sessionOptions, SessionData } from '@/lib/auth/session'
 import { APP_READY_COOKIE } from '@/lib/auth/appReady'
+import { ServerTiming } from '@/lib/diag/serverTiming'
 
 // /setup, /api/auth/setup/* 는 미설정 상태에서도 접근 가능
 const SETUP_PREFIXES = ['/setup', '/api/auth/setup']
@@ -57,6 +58,23 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next()
   }
 
+  // [진단 전용 — diag/home-coldstart-timing, 머지 금지] 원래 로직(handle)을 그대로 돌리고
+  // 응답(통과·리다이렉트·401)에 mw-* 구간 Server-Timing 을 붙인다. 엣지 인스턴스 첫 실행 여부도 남긴다.
+  const st = new ServerTiming('mw')
+  if (mwFirstRun) {
+    st.add('cold', 0)
+    mwFirstRun = false
+  }
+  const res = await handle(req, st)
+  st.total()
+  return st.apply(res)
+}
+
+let mwFirstRun = true
+
+async function handle(req: NextRequest, st: ServerTiming) {
+  const { pathname } = req.nextUrl
+
   // 워크스페이스 상태 확인 (app-ready 쿠키 캐싱 — 있으면 DB 조회를 건너뛴다)
   const appReadyCookie = req.cookies.get(APP_READY_COOKIE)?.value
   let isSetupComplete = appReadyCookie === '1'
@@ -65,7 +83,7 @@ export async function middleware(req: NextRequest) {
   if (!isSetupComplete) {
     // couples/users 에서 직접 확인 (app_config 는 더 이상 읽지 않는다)
     try {
-      const status = await getWorkspaceStatus()
+      const status = await st.time('workspace', () => getWorkspaceStatus())
       state = status.state
       isSetupComplete = status.setupComplete
     } catch {
@@ -119,9 +137,11 @@ export async function middleware(req: NextRequest) {
   }
 
   try {
-    const session = await unsealData<SessionData>(rawCookie, {
-      password: sessionOptions.password as string,
-    })
+    const session = await st.time('unseal', () =>
+      unsealData<SessionData>(rawCookie, {
+        password: sessionOptions.password as string,
+      })
+    )
 
     if (!session.authenticated) {
       return pathname.startsWith('/api/')
@@ -140,6 +160,7 @@ export async function middleware(req: NextRequest) {
       // 마지막 DB 확인 후 창(5분) 안이면 DB 를 건너뛴다(§ lib/auth/sessionCheckWindow.ts).
       // 확인 시각은 봉인 쿠키 안에 있으므로 위조할 수 없다.
       if (isWithinCheckWindow(session.sessionCheckedAt, Date.now())) {
+        st.add('sv-window', 0)
         return NextResponse.next()
       }
 
@@ -147,7 +168,9 @@ export async function middleware(req: NextRequest) {
       try {
         // 15초 TTL 인메모리 캐시를 거친다(§ lib/auth/sessionVersionCache.ts).
         // 커플 행이 사라졌거나 버전이 다르면 false — 그 세션은 무효다.
-        check = await checkSessionVersion(session.couple_id, session.sessionVersion)
+        const coupleId = session.couple_id
+        const version = session.sessionVersion
+        check = await st.time('sv-check', () => checkSessionVersion(coupleId, version), { counted: true })
       } catch {
         // 조회 자체가 실패한 것은 세션이 무효라는 근거가 아니다 —
         // 일시적 DB 장애로 로그인된 기기가 전부 튕기지 않도록 통과시킨다(전환 이전과 동일).

@@ -137,7 +137,7 @@ export async function middleware(req: NextRequest) {
 
     // session_version 검증 (패스코드 리셋 후 세션 무효화)
     if (session.sessionVersion !== undefined) {
-      // 마지막 DB 확인 후 창(5분) 안이면 DB 를 건너뛴다(§ lib/auth/sessionCheckWindow.ts).
+      // 마지막 DB 확인 후 창(12시간) 안이면 DB 를 건너뛴다(§ lib/auth/sessionCheckWindow.ts).
       // 확인 시각은 봉인 쿠키 안에 있으므로 위조할 수 없다.
       if (isWithinCheckWindow(session.sessionCheckedAt, Date.now())) {
         return NextResponse.next()

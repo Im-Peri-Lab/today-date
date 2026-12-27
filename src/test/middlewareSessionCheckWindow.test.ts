@@ -12,7 +12,7 @@ import type { SessionData } from '@/lib/auth/session'
 
 /**
  * session_version 확인 결과를 봉인 쿠키에 기억하는 창(§ lib/auth/sessionCheckWindow.ts).
- *   1. 마지막 DB 확인 후 창(5분) 안이면 미들웨어는 DB 를 조회하지 않는다.
+ *   1. 마지막 DB 확인 후 창(12시간) 안이면 미들웨어는 DB 를 조회하지 않는다.
  *   2. 창이 지나면 DB 로 1회 확인하고, 일치하면 확인 시각만 갱신해 재봉인한다.
  *   3. 불일치면 기존대로 만료, 조회 실패면 기존대로 통과(fail-open)하되 시각은 갱신하지 않는다.
  *   4. 재봉인은 세션 만료(봉인 TTL·쿠키 Max-Age)를 늘리지 않는다.
@@ -137,7 +137,7 @@ describe('resealWithCheckedAt', () => {
 })
 
 describe('middleware session_version 확인 창', () => {
-  it('마지막 확인 후 5분 이내(4분 59초)면 DB 를 조회하지 않고 쿠키도 다시 쓰지 않는다', async () => {
+  it('마지막 확인 후 창 이내(창 - 1초)면 DB 를 조회하지 않고 쿠키도 다시 쓰지 않는다', async () => {
     const cookie = await seal({ sessionCheckedAt: NOW - SESSION_CHECK_WINDOW_MS + 1000 })
     const res = await middleware(req('/', cookie))
     expect(checkSessionVersion).not.toHaveBeenCalled()
@@ -145,7 +145,7 @@ describe('middleware session_version 확인 창', () => {
     expect(sessionSetCookie(res)).toBeUndefined()
   })
 
-  it('정확히 5분이 지나면 DB 로 1회 확인하고 확인 시각을 갱신한다', async () => {
+  it('정확히 창(12시간)이 지나면 DB 로 1회 확인하고 확인 시각을 갱신한다', async () => {
     checkSessionVersion.mockResolvedValue({ current: true, checkedAt: NOW })
     const cookie = await seal({ sessionCheckedAt: NOW - SESSION_CHECK_WINDOW_MS })
     const res = await middleware(req('/', cookie))
@@ -162,7 +162,7 @@ describe('middleware session_version 확인 창', () => {
     expect(cookieMaxAge(set)!).toBeGreaterThan(SESSION_TTL_SEC - 60 - 5)
   })
 
-  it('갱신된 쿠키로 이어지는 5분 동안은 다시 0회, 그 뒤 첫 요청에서 1회', async () => {
+  it('갱신된 쿠키로 이어지는 창 동안은 다시 0회, 그 뒤 첫 요청에서 1회', async () => {
     checkSessionVersion.mockResolvedValue({ current: true, checkedAt: NOW })
     const first = await middleware(req('/', await seal({})))
     expect(checkSessionVersion).toHaveBeenCalledTimes(1)
@@ -242,5 +242,11 @@ describe('middleware session_version 확인 창', () => {
     const res = await middleware(req('/', cookie))
     expect(checkSessionVersion).not.toHaveBeenCalled()
     expect(sessionSetCookie(res)).toBeUndefined()
+  })
+})
+
+describe('SESSION_CHECK_WINDOW_MS', () => {
+  it('창은 12시간이다(보류 28 — 쉬었다 연 첫 이동의 DB 조회를 줄이기 위한 결정)', () => {
+    expect(SESSION_CHECK_WINDOW_MS).toBe(12 * 60 * 60 * 1000)
   })
 })

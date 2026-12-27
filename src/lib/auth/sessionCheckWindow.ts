@@ -9,12 +9,16 @@ import type { SessionData } from '@/lib/auth/session'
  * 한동안 쉬었다 연 첫 이동이 거의 매번 서울 Supabase 왕복(해외 경유 0.1~1초)을 탔다.
  * 그래서 "마지막으로 DB 에서 일치를 확인한 시각"을 봉인 쿠키에 넣고, 이 창 안이면 DB 를 건너뛴다.
  *
- * 의도된 트레이드오프: 패스코드 재설정·계정 삭제 후 다른 기기의 옛 세션이 최대 이 창만큼
- * 유효하게 남는다(이전에는 인스턴스당 최대 15초).
+ * 의도된 트레이드오프: 패스코드 재설정·계정 삭제 후 다른 기기의 옛 세션이 최대 12시간
+ * 유효하게 남는다(이전 창은 5분, 그 전에는 인스턴스당 최대 15초).
+ *
+ * 12시간인 이유: 2인 앱이라 재접속 간격이 대개 15분을 넘고, 5분 창에서는 쉬었다 연 첫 이동이
+ * 거의 매번 엣지 → Supabase 콜드 조회(실측 0.77~0.84초, 보류 28)를 탔다. 하루 안 재접속 대부분을
+ * 덮으면서, 재설정 후 옛 세션이 남는 시간은 반나절 안으로 둔다.
  *
  * 위변조: 확인 시각은 iron-session 봉인 안에만 있다 — 별도의 비서명 쿠키를 두지 않는다.
  */
-export const SESSION_CHECK_WINDOW_MS = 5 * 60 * 1000
+export const SESSION_CHECK_WINDOW_MS = 12 * 60 * 60 * 1000
 
 /** iron-session 이 쿠키 Max-Age 를 봉인 TTL 보다 짧게 잡는 여유(iron-session computeCookieMaxAge). */
 const COOKIE_MAX_AGE_SKEW_SEC = 60

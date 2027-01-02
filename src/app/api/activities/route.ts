@@ -10,36 +10,9 @@ import { requireCoupleScope } from '@/lib/auth/coupleScope'
 import { orderByListRule, sortWishlistRows } from '@/lib/data/listOrder'
 import { todayKstIso } from '@/lib/date'
 import { readJsonBody, zodErrorResponse } from '@/lib/api/validation'
-import {
-  apiTitleSchema,
-  apiCategoryIdSchema,
-  apiLocationSchema,
-  apiMemoSchema,
-  apiReferenceUrlSchema,
-  apiPlannedAtSchema,
-  apiPlannedTimeSchema,
-  applyPlannedTimeRule,
-  apiListQueryBase,
-  splitCommaIds,
-} from '@/lib/schemas/apiFields'
+import { applyPlannedTimeRule, apiListQueryBase, splitCommaIds } from '@/lib/schemas/apiFields'
+import { activityCreateSchema } from '@/lib/schemas/itemCreate'
 import { reportError } from '@/lib/observability'
-
-const createSchema = z.object({
-  title: apiTitleSchema,
-  category_id: apiCategoryIdSchema,
-  location_type: z.enum(['indoor', 'outdoor'], {
-    error: '실내/실외를 선택해 주세요.',
-  }),
-  duration_bucket: z.enum(['half', 'full', 'overnight'], {
-    error: '소요시간을 선택해 주세요.',
-  }),
-  time_of_day: z.enum(['day', 'night', 'any']).optional().default('any'),
-  location: apiLocationSchema,
-  memo: apiMemoSchema,
-  reference_url: apiReferenceUrlSchema,
-  planned_at: apiPlannedAtSchema,
-  planned_time: apiPlannedTimeSchema,
-})
 
 const listQuerySchema = z.object({
   ...apiListQueryBase,
@@ -100,7 +73,7 @@ export async function POST(req: NextRequest) {
   try {
     const bodyResult = await readJsonBody(req)
     if (!bodyResult.ok) return bodyResult.response
-    const result = createSchema.safeParse(bodyResult.body)
+    const result = activityCreateSchema.safeParse(bodyResult.body)
     if (!result.success) return zodErrorResponse(result.error)
     // 날짜·시간 짝 규칙(021) — 날짜 지우기면 시간도 지우고, 날짜 없이 시간만 오면 거부.
     const paired = applyPlannedTimeRule(result.data)
@@ -110,10 +83,16 @@ export async function POST(req: NextRequest) {
     if (!scope.ok) return scope.response
 
     const supabase = getSupabaseClient()
-    // couple_id 는 세션값으로만 정한다. createSchema 에 couple_id 가 없어 Zod 가
+    // couple_id 는 세션값으로만 정한다. 등록 스키마에 couple_id 가 없어 Zod 가
     // 클라이언트가 보낸 값을 이미 떨어내지만, 소유자를 세션에서 채운다는 사실이
     // 스키마 동작에 의존해 보이지 않게 여기서 한 번 더 명시한다.
-    const payload = { ...paired.data, couple_id: scope.coupleId }
+    const payload = {
+      ...paired.data,
+      couple_id: scope.coupleId,
+      // 넣은 사람·정보 상태(024)도 본문이 아니라 서버가 정한다.
+      created_by: scope.userId,
+      info_status: 'pending',
+    }
 
     // 카테고리는 이 커플 것만 허용한다 — 남의 커플 id 는 없는 id 와 같은 응답으로 거부.
     if (payload.category_id) {

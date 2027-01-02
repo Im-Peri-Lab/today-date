@@ -93,6 +93,7 @@ async function countDeleted(
  * 삭제 순서는 외래키가 정한다 — 바꾸면 DB 가 거부하거나 고아 행이 남는다.
  *
  *   1. activities / places / recommendations_log  (couples 를 restrict 로 참조 → 먼저)
+ *   1b. 카테고리 / 1c. agent_tokens                (cascade 지만 명시적으로 지운다)
  *   2. email_tokens (couple_id = 이 커플)          (cascade 지만 명시적으로 지운다)
  *   3. email_tokens (target_email = 이 커플 사용자, invite_partner 제외)
  *   4. users                                       (cascade 지만 명시적으로 지운다)
@@ -169,6 +170,13 @@ export async function deleteSoloAccount(coupleId: string): Promise<DeleteAccount
         supabase.from(table).delete().eq('couple_id', coupleId).select('id')
       )
     }
+
+    // ── 1c. AI 연결 토큰(024) ──
+    // 항목의 created_via_token 이 가리키므로 항목 뒤, user_id 가 users 를 가리키므로 users 앞.
+    deleted['agent_tokens'] = await countDeleted(
+      'agent_tokens',
+      supabase.from('agent_tokens').delete().eq('couple_id', coupleId).select('id')
+    )
 
     // ── 2. 이 커플이 보낸 파트너 초대 ──
     deleted['email_tokens.couple'] = await countDeleted(

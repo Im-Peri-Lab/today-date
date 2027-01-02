@@ -7,17 +7,19 @@ import type { Breadcrumb, ErrorEvent, Event } from '@sentry/nextjs'
  *  - request.data / cookies / headers / query_string 는 통째로 지운다. URL 의 쿼리는 값을 지운다
  *    (/invite?token=…, /reset?token=… 이 그대로 실리지 않게).
  *  - 키 이름이 민감한 값(email·passcode·password·token·secret·cookie·authorization·session)은 값을 가린다.
- *  - 문자열 값 안의 이메일 주소는 마스킹한다(오류 메시지에 섞여 들어오는 경우).
+ *  - 문자열 값 안의 이메일 주소·AI 연결 토큰은 마스킹한다(오류 메시지에 섞여 들어오는 경우).
  *  - 콘솔 breadcrumb 는 버린다 — 라우트가 console.error 로 사용자 입력을 찍는 경우가 있다.
  */
 
 const SENSITIVE_KEY = /e-?mail|pass(code|word)?|token|secret|cookie|authorization|session|otp/i
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+/** AI 연결 토큰 원문(§ lib/agent/tokens.ts AGENT_TOKEN_PREFIX). */
+const AGENT_TOKEN = /tdagent_[A-Za-z0-9_-]+/g
 const FILTERED = '[Filtered]'
 const MAX_DEPTH = 8
 
 function scrubString(value: string): string {
-  return value.replace(EMAIL, '[email]')
+  return value.replace(EMAIL, '[email]').replace(AGENT_TOKEN, '[token]')
 }
 
 export function scrubUrl(url: string): string {

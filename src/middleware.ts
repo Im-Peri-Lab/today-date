@@ -16,6 +16,11 @@ const SETUP_PREFIXES = ['/setup', '/api/auth/setup']
 // 핸들러가 직접 한다(src/app/invite/route.ts) — 미들웨어는 통과만 시킨다.
 const OPEN_PREFIXES = ['/lock', '/forgot', '/reset', '/invite', '/api/auth/']
 
+// 외부 AI 에이전트 API. 세션이 아니라 Authorization: Bearer 토큰으로 인증하며, 검증은 각 라우트가
+// 직접 한다(§ lib/agent/auth.ts withAgent). 끝의 '/' 가 중요하다 — 토큰을 발급·폐기하는
+// /api/agent-tokens 는 여기에 걸리지 않고 로그인 세션을 요구해야 한다.
+const AGENT_PREFIX = '/api/agent/'
+
 const SESSION_COOKIE = 'today-date-session'
 
 /**
@@ -56,6 +61,10 @@ export async function middleware(req: NextRequest) {
   ) {
     return NextResponse.next()
   }
+
+  // 설정 완료 판정보다 먼저 통과시킨다 — 에이전트는 쿠키가 없어 매번 DB 판정을 타고, DB 오류 때
+  // /setup 으로 리다이렉트된 HTML 을 받게 된다.
+  if (pathname.startsWith(AGENT_PREFIX)) return NextResponse.next()
 
   // 워크스페이스 상태 확인 (app-ready 쿠키 캐싱 — 있으면 DB 조회를 건너뛴다)
   const appReadyCookie = req.cookies.get(APP_READY_COOKIE)?.value

@@ -14,7 +14,8 @@ import { getSession } from '@/lib/auth/session'
  * `.eq('couple_id', undefined)` 는 필터가 사라진 전체 조회가 되므로 위험하다.
  */
 export type CoupleScope =
-  | { ok: true; coupleId: string }
+  /** userId 는 세션 사용자(넣은 사람 기록용). 값이 없는 세션은 null 로 기록한다. */
+  | { ok: true; coupleId: string; userId: string | null }
   | { ok: false; response: NextResponse }
 
 export async function requireCoupleScope(): Promise<CoupleScope> {
@@ -27,5 +28,5 @@ export async function requireCoupleScope(): Promise<CoupleScope> {
     }
   }
 
-  return { ok: true, coupleId: session.couple_id }
+  return { ok: true, coupleId: session.couple_id, userId: session.user_id ?? null }
 }

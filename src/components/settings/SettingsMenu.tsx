@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { CalendarDays, ChevronRight, Tags, type LucideIcon } from 'lucide-react'
+import { Bot, CalendarDays, ChevronRight, Tags, type LucideIcon } from 'lucide-react'
 import { useCalendarTitlePrefix } from '@/hooks/useCalendarTitlePrefix'
 import { cn } from '@/lib/utils'
 import styles from '@/components/screens.module.css'
@@ -36,6 +36,12 @@ export function SettingsMenu() {
       icon: Tags,
       title: '카테고리 관리',
       description: '추가·이름·아이콘·순서·숨김·삭제',
+    },
+    {
+      href: '/settings/agents',
+      icon: Bot,
+      title: 'AI 연결',
+      description: 'AI 에이전트 토큰 발급·폐기',
     },
   ]
 

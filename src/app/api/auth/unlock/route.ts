@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { getSupabaseClient } from '@/lib/supabase/client'
 import {
   CoupleRow,
   getCoupleById,
@@ -14,14 +13,11 @@ import {
   readDeviceUser,
   sealDeviceUser,
 } from '@/lib/auth/deviceUser'
-import { verifyPasscode } from '@/lib/auth/passcode'
+import { checkCouplePasscode } from '@/lib/auth/passcodeCheck'
 import { PENDING_USER_COOKIE, readPendingUser } from '@/lib/auth/pendingUser'
 import { getSession } from '@/lib/auth/session'
 import { APP_READY_COOKIE, appReadyCookieOptions } from '@/lib/auth/appReady'
 import { reportError } from '@/lib/observability'
-
-const MAX_ATTEMPTS = 5
-const LOCK_MINUTES = 10
 
 const schema = z.object({
   passcode: z.string().min(1),
@@ -41,7 +37,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { passcode } = result.data
-    const supabase = getSupabaseClient()
 
     /**
      * 커플을 특정하는 세 경로. 서명된 쿠키 → 없으면 단일 커플.
@@ -75,40 +70,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '앱 설정이 완료되지 않았습니다.' }, { status: 403 })
     }
 
-    // 잠금 확인
-    if (couple.locked_until && new Date(couple.locked_until) > new Date()) {
-      return NextResponse.json(
-        { error: '잠시 후 다시 시도하세요.', locked: true, lockedUntil: couple.locked_until },
-        { status: 423 }
-      )
-    }
-
-    const isCorrect = await verifyPasscode(passcode, couple.passcode_hash)
-
-    if (!isCorrect) {
-      const newAttempts = (couple.failed_attempts ?? 0) + 1
-      const shouldLock = newAttempts >= MAX_ATTEMPTS
-      const lockedUntil = shouldLock
-        ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString()
-        : null
-
-      await supabase
-        .from('couples')
-        .update({ failed_attempts: newAttempts, locked_until: lockedUntil })
-        .eq('id', couple.id)
-
-      return NextResponse.json(
-        {
-          error: shouldLock
-            ? `${LOCK_MINUTES}분간 잠깁니다.`
-            : `패스코드가 틀렸습니다. (${MAX_ATTEMPTS - newAttempts}회 남음)`,
-          locked: shouldLock,
-          lockedUntil,
-          remainingAttempts: Math.max(0, MAX_ATTEMPTS - newAttempts),
-        },
-        { status: 401 }
-      )
-    }
+    // 잠금 확인 → 대조 → 실패 횟수 갱신. AI 연결 토큰 발급과 같은 규칙·같은 카운터를 쓴다.
+    const check = await checkCouplePasscode(couple, passcode)
+    if (!check.ok) return check.response
 
     /*
      * 패스코드가 맞았으므로 커플은 확정이다. 남은 문제는 "두 파트너 중 누구인가"로,
@@ -124,12 +88,6 @@ export async function POST(req: NextRequest) {
       deviceUserId: device?.couple_id === couple.id ? device.user_id : null,
       email: result.data.email,
     })
-
-    // 패스코드는 맞았으니 실패 카운터는 어느 분기로 가든 초기화한다.
-    await supabase
-      .from('couples')
-      .update({ failed_attempts: 0, locked_until: null })
-      .eq('id', couple.id)
 
     /*
      * 누구인지 모른다 → 세션을 발급하지 않고 이메일을 묻는다.

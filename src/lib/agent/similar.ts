@@ -45,11 +45,44 @@ function bigrams(text: string): Map<string, number> {
   return out
 }
 
-/** 한쪽이 다른 쪽을 품거나(절반 이상), 두 글자 조각이 75% 이상 겹친다. */
+/** 편집 거리 1 이하(한 글자 교체·삽입·삭제)인지. */
+function withinOneEdit(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  let i = 0
+  let j = 0
+  let edits = 0
+  while (i < short.length && j < long.length) {
+    if (short[i] === long[j]) {
+      i += 1
+      j += 1
+    } else {
+      edits += 1
+      if (edits > 1) return false
+      if (short.length === long.length) i += 1
+      j += 1
+    }
+  }
+  return edits + (long.length - j) <= 1
+}
+
+/**
+ * 한쪽이 다른 쪽을 품거나(절반 이상), 두 글자 조각이 75% 이상 겹친다.
+ * 긴 이름은 한 글자 표기 차이(져/저 등)를 품은 경우도 인정한다.
+ */
 function closeEnough(a: string, b: string): boolean {
   if (!a || !b) return false
   const [short, long] = a.length <= b.length ? [a, b] : [b, a]
   if (short.length >= 3 && short.length / long.length >= 0.5 && long.includes(short)) return true
+  if (short.length >= 6 && short.length / long.length >= 0.5) {
+    for (let start = 0; start + short.length - 1 <= long.length; start += 1) {
+      for (const len of [short.length - 1, short.length, short.length + 1]) {
+        if (start + len <= long.length && withinOneEdit(short, long.slice(start, start + len))) {
+          return true
+        }
+      }
+    }
+  }
 
   const ga = bigrams(a)
   const gb = bigrams(b)
@@ -65,8 +98,23 @@ function closeEnough(a: string, b: string): boolean {
 const digitsOf = (text: string) => (text.match(/\d+/g) ?? []).join(',')
 
 export function isSimilarItem(a: SimilarInput, b: SimilarInput): boolean {
+  // location 에는 주소 대신 상호명이 들어갈 수 있다("우래옥", "어니언 성수").
+  // 제목과 location 이 서로를 품으면 겹치는 토큰은 위치어가 아니라 이름이므로 빼지 않는다.
+  const nameStems = new Set<string>()
+  for (const x of [a, b]) {
+    const titleTokens = tokenize(x.title)
+    const locationTokens = tokenize(x.location ?? '')
+    const title = titleTokens.join('')
+    const location = locationTokens.join('')
+    if (title && location && (location.includes(title) || title.includes(location))) {
+      titleTokens.filter((t) => locationTokens.includes(t)).forEach((t) => nameStems.add(stem(t)))
+    }
+  }
   const placeStems = new Set(
-    [a, b].flatMap((x) => tokenize(`${x.location ?? ''} ${x.area ?? ''}`)).map(stem)
+    [a, b]
+      .flatMap((x) => tokenize(`${x.location ?? ''} ${x.area ?? ''}`))
+      .map(stem)
+      .filter((s) => !nameStems.has(s))
   )
   const isPlaceWord = (t: string) => PLACE_SUFFIX.test(t) || placeStems.has(stem(t))
 

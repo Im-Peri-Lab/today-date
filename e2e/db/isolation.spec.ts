@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type PlaywrightWorkerArgs } from '@playwright/test'
 import bcrypt from 'bcryptjs'
 import { coupleSessionCookies, legacySessionCookies, readSessionCookie } from '../helpers/auth'
 import { typePasscode } from '../helpers/passcode'
@@ -2579,8 +2579,9 @@ test.describe('설정 메뉴 목록', () => {
     const calRow = page.getByRole('link', { name: /캘린더 제목 문구/ })
     await expect(calRow).toContainText('설정 안 함')
     await expect(page.getByRole('link', { name: /카테고리 관리/ })).toBeVisible()
-    // 두 줄이 같은 카드(li 두 개) 안에 있다
-    await expect(page.locator('main ul > li')).toHaveCount(2)
+    await expect(page.getByRole('link', { name: /AI 연결/ })).toBeVisible()
+    // 세 줄이 같은 카드(li 세 개) 안에 있다
+    await expect(page.locator('main ul > li')).toHaveCount(3)
 
     await calRow.click()
     await expect(page).toHaveURL(/\/settings\/calendar-title$/)
@@ -2617,5 +2618,239 @@ test.describe('설정 메뉴 목록', () => {
     await loginAsSolo(page)
     await page.goto('/settings/categories')
     await expect(page.getByText('파트너와 함께')).toBeVisible()
+  })
+})
+
+/**
+ * AI 연결 — 토큰 발급·복사·폐기 화면과 에이전트 API 를 실제 미들웨어·라우트로 확인한다.
+ * 에이전트 요청은 쿠키가 없는 별도 요청 컨텍스트로 보낸다(외부 프로그램이 부르는 것과 같다).
+ */
+test.describe('AI 연결', () => {
+  interface StubToken {
+    id: string; couple_id: string; user_id: string; name: string
+    token_hash: string; last_used_at: string | null; revoked_at: string | null
+  }
+  interface StubItem {
+    id: string; title: string; couple_id: string; info_status: string
+    created_by: string | null; created_via_token: string | null; parking_note: string | null
+  }
+
+  test.beforeEach(async () => {
+    await resetStub('paired')
+  })
+
+  async function openAgents(page: Page) {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    await page.getByRole('link', { name: /AI 연결/ }).click()
+    await expect(page.getByRole('heading', { name: 'AI 연결' })).toBeVisible()
+  }
+
+  async function fillIssue(page: Page, name: string, passcode: string) {
+    await page.getByRole('button', { name: '토큰 발급' }).click()
+    await page.getByLabel('이름').fill(name)
+    await page.getByLabel('패스코드 확인').fill(passcode)
+    await page.getByRole('button', { name: '발급하기' }).click()
+  }
+
+  /** 쿠키 없이 토큰만으로 부르는 외부 에이전트. */
+  function agent(playwright: PlaywrightWorkerArgs['playwright'], baseURL: string, token?: string) {
+    return playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+      maxRedirects: 0,
+    })
+  }
+
+  for (const [device, viewport] of [
+    ['모바일', { width: 390, height: 844 }],
+    ['데스크톱', { width: 1280, height: 900 }],
+  ] as const) {
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`발급 → 복사 → 사용 → 폐기 (${device} · ${scheme})`, async ({ browser, playwright, baseURL }) => {
+        const ctx = await browser.newContext({
+          viewport, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write'],
+        })
+        const page = await ctx.newPage()
+        await openAgents(page)
+        await expect(page.getByText('아직 연결한 AI가 없어요.')).toBeVisible()
+
+        await fillIssue(page, '살뜰이', refs.soloPasscode)
+        const field = page.getByLabel('발급된 토큰')
+        const token = await field.inputValue()
+        expect(token).toMatch(/^tdagent_[A-Za-z0-9_-]{43}$/)
+
+        await page.getByRole('button', { name: '복사하기' }).click()
+        await expect(page.getByRole('button', { name: '복사했어요' })).toBeVisible()
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(token)
+
+        // 다시 볼 수 없는 값이라 바깥을 눌러도 닫히지 않는다. 닫으면 화면 어디에도 남지 않는다.
+        await page.mouse.click(5, 5)
+        await expect(field).toBeVisible()
+        await page.getByRole('button', { name: '닫기' }).click()
+        await expect(field).toHaveCount(0)
+        expect(await page.content()).not.toContain(token)
+        await expect(page.getByText('마지막 사용 없음')).toBeVisible()
+        expect(JSON.stringify(await stubRows('agent_tokens'))).not.toContain(token)
+
+        const api = await agent(playwright, baseURL!, token)
+        expect((await api.get('/api/agent/categories')).status()).toBe(200)
+        await page.reload()
+        await expect(page.getByText(/마지막 사용 \d{4}년/)).toBeVisible()
+        // 가로로 넘치지 않는다
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+        ).toBe(true)
+
+        await page.getByRole('button', { name: '살뜰이 폐기' }).click()
+        await page.getByRole('button', { name: '취소' }).click()
+        expect((await api.get('/api/agent/categories')).status()).toBe(200)
+        await page.getByRole('button', { name: '살뜰이 폐기' }).click()
+        await page.getByRole('button', { name: '폐기', exact: true }).click()
+        await expect(page.getByText('아직 연결한 AI가 없어요.')).toBeVisible()
+        expect((await api.get('/api/agent/categories')).status()).toBe(401)
+
+        await api.dispose()
+        await ctx.close()
+      })
+    }
+  }
+
+  test('패스코드가 틀리면 발급되지 않고 남은 횟수를 보인다', async ({ page }) => {
+    await openAgents(page)
+    await fillIssue(page, '살뜰이', '000000')
+    await expect(page.getByText('패스코드가 틀렸습니다. (4회 남음)')).toBeVisible()
+    await expect(page.getByLabel('패스코드 확인')).toHaveValue('')
+    expect(await stubRows('agent_tokens')).toHaveLength(0)
+  })
+
+  test('복사가 막힌 브라우저에서는 토큰을 선택해 두고 직접 복사하라고 알린다', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      })
+    })
+    await openAgents(page)
+    await fillIssue(page, '살뜰이', refs.soloPasscode)
+    const field = page.getByLabel('발급된 토큰')
+    await page.getByRole('button', { name: '복사하기' }).click()
+    await expect(page.getByText(/직접 복사해 주세요/)).toBeVisible()
+    expect(
+      await field.evaluate((el: HTMLInputElement) => el.selectionEnd! - el.selectionStart!)
+    ).toBe((await field.inputValue()).length)
+  })
+
+  test('파트너도 상대가 만든 토큰을 보고 폐기할 수 있다', async ({ page, browser }) => {
+    await openAgents(page)
+    await fillIssue(page, '꼼꼼이', refs.soloPasscode)
+    await expect(page.getByLabel('발급된 토큰')).toBeVisible()
+
+    const ctx = await browser.newContext()
+    const partner = await ctx.newPage()
+    await loginAsPartner(partner)
+    await partner.goto('/settings/agents')
+    await expect(partner.getByText(refs.soloEmail)).toBeVisible()
+    await partner.getByRole('button', { name: '꼼꼼이 폐기' }).click()
+    await partner.getByRole('button', { name: '폐기', exact: true }).click()
+    await expect(partner.getByText('아직 연결한 AI가 없어요.')).toBeVisible()
+    const [row] = await stubRows<StubToken>('agent_tokens')
+    expect(row.user_id).toBe(refs.soloUser)
+    expect(row.revoked_at).not.toBeNull()
+    await ctx.close()
+  })
+
+  test('에이전트 흐름: 카테고리 → 등록 → 재전송 → 비슷한 항목 → 보강 → 조회', async ({
+    page, playwright, baseURL,
+  }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    const issued = await apiCall(page, 'POST', '/api/agent-tokens', {
+      name: '살뜰이', passcode: refs.soloPasscode,
+    })
+    expect(issued.status).toBe(201)
+    const api = await agent(playwright, baseURL!, issued.json!.token as string)
+    const post = (data: unknown) => api.post('/api/agent/activities', { data })
+    const before = (await stubRows('activities')).length
+
+    const missing = await post({ title: '뮤지컬 위키드' })
+    expect(missing.status()).toBe(400)
+    expect((await missing.json()).missing).toEqual(['location_type', 'duration_bucket', 'idempotency_key'])
+
+    // 같은 키의 동시 요청 — 항목은 하나, 모두 같은 항목을 받는다.
+    const body = {
+      title: '미세스 다웃파이어 뮤지컬 관람', location_type: 'indoor', duration_bucket: 'half',
+      idempotency_key: 'e2e-doubtfire-1', ends_on: '2099-03-01',
+    }
+    const burst = await Promise.all(Array.from({ length: 4 }, () => post(body)))
+    const ids = await Promise.all(burst.map(async (r) => (await r.json()).data.id as string))
+    expect(new Set(ids).size).toBe(1)
+    expect(burst.filter((r) => r.status() === 201)).toHaveLength(1)
+    expect(await stubRows('activities')).toHaveLength(before + 1)
+    const [token] = await stubRows<StubToken>('agent_tokens')
+    expect(await stubRowById<StubItem>('activities', ids[0])).toMatchObject({
+      couple_id: refs.soloCouple, created_by: refs.soloUser, created_via_token: token.id, info_status: 'pending',
+    })
+
+    const twin = { ...body, title: '뮤지컬 미세스다웃파이어 관람', idempotency_key: 'e2e-doubtfire-2' }
+    const similar = await post(twin)
+    expect(similar.status()).toBe(409)
+    expect((await similar.json()).similar).toEqual([{ id: ids[0], title: body.title, status: 'wishlist' }])
+    expect((await post({ ...twin, user_confirmed_similar: true })).status()).toBe(201)
+
+    const patched = await api.patch(`/api/agent/activities/${ids[0]}`, {
+      data: {
+        parking_note: '2시간 무료', info_status: 'verified',
+        info_source_url: 'https://example.com/show', info_checked_at: '2026-12-31T10:00:00+09:00',
+      },
+    })
+    expect(patched.status()).toBe(200)
+    const list = await (await api.get('/api/agent/activities?info_status=verified')).json()
+    expect(list.data.map((d: StubItem) => [d.id, d.parking_note])).toEqual([[ids[0], '2시간 무료']])
+
+    // 등록된 항목은 앱 목록에도 그대로 보인다.
+    await page.goto('/list')
+    await expect(page.getByText(body.title)).toBeVisible()
+    await api.dispose()
+  })
+
+  test('토큰으로는 에이전트 API 만 열리고, 다른 커플 항목은 없는 항목과 같은 404 다', async ({
+    page, playwright, baseURL,
+  }) => {
+    await loginAsSolo(page)
+    await page.goto('/settings')
+    const issued = await apiCall(page, 'POST', '/api/agent-tokens', {
+      name: '살뜰이', passcode: refs.soloPasscode,
+    })
+    const token = issued.json!.token as string
+    await stubInsert('activities', {
+      id: refs.actB1, couple_id: refs.coupleB, title: refs.titleActB1, location_type: 'outdoor',
+    })
+
+    const api = await agent(playwright, baseURL!, token)
+    for (const id of [refs.actB1, '99999999-9999-4999-8999-999999999999']) {
+      const res = await api.patch(`/api/agent/activities/${id}`, { data: { hours_note: '침범' } })
+      expect(res.status()).toBe(404)
+      expect((await res.json()).code).toBe('not_found')
+    }
+    expect((await stubRowById<{ hours_note: unknown }>('activities', refs.actB1))!.hours_note).toBeNull()
+
+    for (const path of ['/api/activities', '/api/places', '/api/dashboard/stats', '/api/agent-tokens']) {
+      expect((await api.get(path)).status(), path).toBe(401)
+    }
+    const again = await api.post('/api/agent-tokens', { data: { name: 'x', passcode: refs.soloPasscode } })
+    expect(again.status()).toBe(401)
+    const [row] = await stubRows<StubToken>('agent_tokens')
+    expect((await api.delete(`/api/agent-tokens/${row.id}`)).status()).toBe(401)
+    expect((await api.delete(`/api/agent/activities/${refs.actSolo1}`)).status()).toBe(405)
+    expect(await stubRows('agent_tokens')).toHaveLength(1)
+    await api.dispose()
+
+    for (const bad of [undefined, 'tdagent_' + 'x'.repeat(43)]) {
+      const anon = await agent(playwright, baseURL!, bad)
+      for (const path of ['/api/agent/categories', '/api/agent/activities', '/api/agent/places']) {
+        expect((await anon.get(path)).status(), path).toBe(401)
+      }
+      await anon.dispose()
+    }
   })
 })

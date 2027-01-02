@@ -44,6 +44,31 @@ beforeEach(() => {
   getWorkspaceStatus.mockReset()
 })
 
+describe('middleware · 에이전트 API', () => {
+  it('/api/agent/ 하위는 세션도 설정 완료 판정도 없이 통과한다(인증은 라우트가 한다)', async () => {
+    for (const path of ['/api/agent/activities', '/api/agent/places/x', '/api/agent/categories']) {
+      const res = await middleware(req(path))
+      expect(res.headers.get('x-middleware-next'), path).toBe('1')
+    }
+    expect(getWorkspaceStatus).not.toHaveBeenCalled()
+  })
+
+  it('토큰 발급·폐기와 기존 API 는 Bearer 토큰을 실어도 세션이 없으면 401 이다', async () => {
+    const paths = [
+      '/api/agent-tokens', '/api/agent-tokens/1', '/api/agent', '/api/agentx',
+      '/api/activities', '/api/places', '/api/account',
+    ]
+    for (const path of paths) {
+      const res = await middleware(
+        new NextRequest(`http://localhost${path}`, {
+          headers: { cookie: 'app-ready=1', authorization: `Bearer tdagent_${'a'.repeat(43)}` },
+        })
+      )
+      expect(res.status, path).toBe(401)
+    }
+  })
+})
+
 describe('middleware app-ready 게이트', () => {
   it('app-ready=1 이면 워크스페이스 조회를 하지 않는다', async () => {
     await middleware(req('/lock', { 'app-ready': '1' }))

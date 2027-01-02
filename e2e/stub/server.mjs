@@ -38,15 +38,25 @@ const PORT = Number(process.env.STUB_PORT ?? 3200)
  * 재현하지 않으면 status 없이 INSERT 된 행이 목록(status=eq.wishlist)에 안 잡혀
  * "생성했는데 안 보인다"는 실제와 다른 실패가 난다.
  */
+const AGENT_COLUMN_DEFAULTS = {
+  closed_weekdays: null, hours_note: null, irregular_closure_note: null, reservation_url: null,
+  reservation_note: null, parking_note: null, price_note: null, ends_on: null,
+  info_source_url: null, info_checked_at: null, info_status: 'none',
+  created_by: null, created_via_token: null, idempotency_key: null,
+}
+
 const COLUMN_DEFAULTS = {
   activities: {
+    ...AGENT_COLUMN_DEFAULTS,
     status: 'wishlist', time_of_day: 'any', image_urls: [], location: null, memo: null,
     reference_url: null, visited_at: null, visited_end_at: null, rating: null, review_note: null,
   },
   places: {
+    ...AGENT_COLUMN_DEFAULTS,
     status: 'wishlist', meal_times: [], image_urls: [], location: null, memo: null,
     reference_url: null, visited_at: null, rating: null, review_note: null,
   },
+  agent_tokens: { last_used_at: null, revoked_at: null },
   recommendations_log: { recommended_ids: [], selected_id: null },
   couples: { failed_attempts: 0, session_version: 1, passcode_hash: null, locked_until: null },
   users: { email_verified: false },
@@ -72,6 +82,7 @@ const NOT_NULL = {
   // 023 — 카테고리는 커플 소유다.
   activity_categories: ['couple_id', 'name'],
   place_categories: ['couple_id', 'name'],
+  agent_tokens: ['couple_id', 'user_id', 'name', 'token_hash', 'expires_at'],
   email_tokens: ['token_hash', 'purpose', 'target_email', 'expires_at'],
 }
 
@@ -396,6 +407,35 @@ function findRestrictViolation(table, targets) {
   return null
 }
 
+const kstDay = (iso) => new Date(new Date(iso).getTime() + 9 * 3600_000).toISOString().slice(0, 10)
+
+/**
+ * 024 의 제약·트리거 대역 — verified CHECK(23514), 커플 범위 멱등 키(23505), 토큰당 하루 30건(P0001).
+ * [HTTP 상태, 코드, 메시지] 또는 null.
+ */
+function findAgentViolation(table, row, inserting) {
+  if (table !== 'activities' && table !== 'places') return null
+  if (row.info_status === 'verified' && !(row.info_source_url && row.info_checked_at)) {
+    return [400, '23514', `new row for relation "${table}" violates check constraint "${table}_verified_needs_source"`]
+  }
+  if (!inserting) return null
+  const all = [...rowsOf('activities'), ...rowsOf('places')]
+  if (
+    row.idempotency_key &&
+    all.some((r) => r.couple_id === row.couple_id && r.idempotency_key === row.idempotency_key)
+  ) {
+    return [409, '23505', 'idempotency_key_exists']
+  }
+  if (row.created_via_token) {
+    const today = kstDay(row.created_at)
+    const used = all.filter(
+      (r) => r.created_via_token === row.created_via_token && kstDay(r.created_at) === today
+    )
+    if (used.length >= 30) return [400, 'P0001', 'agent_daily_limit']
+  }
+  return null
+}
+
 // ──────────────────────────────────────────────
 // 라우팅
 // ──────────────────────────────────────────────
@@ -495,6 +535,8 @@ async function handleRest(req, res, url) {
           'duplicate key value violates unique constraint "users_email_key"'
         )
       }
+      const violation = findAgentViolation(table, row, true)
+      if (violation) return sendError(res, ...violation)
       rowsOf(table).push(row)
       inserted.push(row)
       // 023 의 couples AFTER INSERT 트리거 대역 — 실제는 기본 세트 전체를 만들지만,
@@ -511,6 +553,10 @@ async function handleRest(req, res, url) {
   if (req.method === 'PATCH') {
     const body = await readBody(req)
     const targets = applyFilters(rowsOf(table), params)
+    for (const row of targets) {
+      const violation = findAgentViolation(table, { ...row, ...body }, false)
+      if (violation) return sendError(res, ...violation)
+    }
     for (const row of targets) {
       Object.assign(row, body)
       // updated_at 자동 갱신 트리거 대역(001_init.sql 의 touch_updated_at).

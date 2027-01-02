@@ -83,3 +83,16 @@ describe('scrubTransaction', () => {
     expect(out.spans?.[0].description).toBe('GET https://db.example/rest/v1/users?[Filtered]')
   })
 })
+
+describe('AI 연결 토큰', () => {
+  it('오류 메시지에 섞인 토큰 원문을 가린다', () => {
+    const raw = `tdagent_${'aB3_-'.repeat(8)}xyz`
+    const event = {
+      exception: { values: [{ type: 'Error', value: `요청 실패: Bearer ${raw} (401)` }] },
+      extra: { note: `${raw}` },
+    } as unknown as Parameters<typeof scrubEvent>[0]
+    const json = JSON.stringify(scrubEvent(event))
+    expect(json).not.toContain(raw)
+    expect(json).toContain('요청 실패: Bearer [token] (401)')
+  })
+})

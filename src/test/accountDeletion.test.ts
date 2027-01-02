@@ -86,6 +86,11 @@ function seed(): FakeDb {
       { id: 'log-a1', couple_id: COUPLE_A, track: 'activity', recommend_type: 'quick' },
       { id: 'log-b1', couple_id: COUPLE_B, track: 'place', recommend_type: 'quick' },
     ],
+    agent_tokens: [
+      { id: 'agt-a1', couple_id: COUPLE_A, user_id: USER_A, name: '살뜰이', revoked_at: null },
+      { id: 'agt-a2', couple_id: COUPLE_A, user_id: USER_A, name: '폐기됨', revoked_at: '2026-01-03' },
+      { id: 'agt-b1', couple_id: COUPLE_B, user_id: USER_B, name: '꼼꼼이', revoked_at: null },
+    ],
     email_tokens: [
       // A 의 인증 토큰 — couple_id 는 NULL 이고 target_email 로만 A 에 묶인다.
       {
@@ -126,6 +131,7 @@ function expectCoupleBIntact() {
   expect(db.activities.filter((r) => r.couple_id === COUPLE_B)).toHaveLength(1)
   expect(db.places.filter((r) => r.couple_id === COUPLE_B)).toHaveLength(1)
   expect(db.recommendations_log.filter((r) => r.couple_id === COUPLE_B)).toHaveLength(1)
+  expect(ids('agent_tokens')).toContain('agt-b1')
   expect(ids('email_tokens')).toContain('tok-b-verify')
   expect(ids('email_tokens')).toContain('tok-b-invite')
 }
@@ -146,6 +152,8 @@ describe('SOLO 계정 삭제 · 성공', () => {
     expect(db.activities.filter((r) => r.couple_id === COUPLE_A)).toHaveLength(0)
     expect(db.places.filter((r) => r.couple_id === COUPLE_A)).toHaveLength(0)
     expect(db.recommendations_log.filter((r) => r.couple_id === COUPLE_A)).toHaveLength(0)
+    // 폐기한 토큰까지 포함해 AI 연결 토큰도 남지 않는다.
+    expect(ids('agent_tokens')).toEqual(['agt-b1'])
   })
 
   it('커플 B 의 행은 한 건도 줄지 않는다', async () => {
@@ -167,6 +175,7 @@ describe('SOLO 계정 삭제 · 성공', () => {
       activities: 2,
       places: 1,
       recommendations_log: 1,
+      agent_tokens: 2,
       'email_tokens.couple': 1,
       'email_tokens.email': 2,
       users: 1,
@@ -202,6 +211,17 @@ describe('SOLO 계정 삭제 · 삭제 순서(외래키)', () => {
     // 사용자 이메일이 email_tokens 삭제의 단서이므로 그 뒤에 와야 한다.
     expect(deleteOrder.indexOf('users')).toBeGreaterThan(deleteOrder.indexOf('email_tokens'))
     expect(deleteOrder.indexOf('users')).toBeLessThan(deleteOrder.indexOf('couples'))
+  })
+})
+
+describe('SOLO 계정 삭제 · AI 연결 토큰', () => {
+  it('항목 다음, 사용자 앞에서 명시적으로 지운다', async () => {
+    await deleteSoloAccount(COUPLE_A)
+
+    const at = deleteOrder.indexOf('agent_tokens')
+    expect(at).toBeGreaterThan(deleteOrder.indexOf('activities'))
+    expect(at).toBeGreaterThan(deleteOrder.indexOf('places'))
+    expect(at).toBeLessThan(deleteOrder.indexOf('users'))
   })
 })
 

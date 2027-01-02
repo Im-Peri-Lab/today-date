@@ -10,34 +10,9 @@ import { requireCoupleScope } from '@/lib/auth/coupleScope'
 import { orderByListRule, sortWishlistRows } from '@/lib/data/listOrder'
 import { todayKstIso } from '@/lib/date'
 import { readJsonBody, zodErrorResponse } from '@/lib/api/validation'
-import {
-  apiTitleSchema,
-  apiCategoryIdSchema,
-  apiLocationSchema,
-  apiMemoSchema,
-  apiReferenceUrlSchema,
-  apiPlannedAtSchema,
-  apiPlannedTimeSchema,
-  applyPlannedTimeRule,
-  apiListQueryBase,
-  splitCommaIds,
-} from '@/lib/schemas/apiFields'
+import { applyPlannedTimeRule, apiListQueryBase, splitCommaIds } from '@/lib/schemas/apiFields'
+import { placeCreateSchema } from '@/lib/schemas/itemCreate'
 import { reportError } from '@/lib/observability'
-
-const createSchema = z.object({
-  title: apiTitleSchema,
-  category_id: apiCategoryIdSchema,
-  area: z.string().min(1, '지역을 입력해 주세요.'),
-  location: apiLocationSchema,
-  meal_times: z
-    .array(z.enum(['lunch', 'dinner']))
-    .min(1, '식사 시간을 하나 이상 선택해 주세요.')
-    .max(2),
-  memo: apiMemoSchema,
-  reference_url: apiReferenceUrlSchema,
-  planned_at: apiPlannedAtSchema,
-  planned_time: apiPlannedTimeSchema,
-})
 
 const listQuerySchema = z.object({
   ...apiListQueryBase,
@@ -95,7 +70,7 @@ export async function POST(req: NextRequest) {
   try {
     const bodyResult = await readJsonBody(req)
     if (!bodyResult.ok) return bodyResult.response
-    const result = createSchema.safeParse(bodyResult.body)
+    const result = placeCreateSchema.safeParse(bodyResult.body)
     if (!result.success) return zodErrorResponse(result.error)
     // 날짜·시간 짝 규칙(021) — 날짜 지우기면 시간도 지우고, 날짜 없이 시간만 오면 거부.
     const paired = applyPlannedTimeRule(result.data)
@@ -106,7 +81,13 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseClient()
     // 소유자는 세션값으로만 정한다 — 사유는 POST /api/activities 주석 참고.
-    const payload = { ...paired.data, couple_id: scope.coupleId }
+    const payload = {
+      ...paired.data,
+      couple_id: scope.coupleId,
+      // 넣은 사람·정보 상태(024)도 본문이 아니라 서버가 정한다.
+      created_by: scope.userId,
+      info_status: 'pending',
+    }
 
     // 카테고리는 이 커플 것만 허용한다 — 남의 커플 id 는 없는 id 와 같은 응답으로 거부.
     if (payload.category_id) {

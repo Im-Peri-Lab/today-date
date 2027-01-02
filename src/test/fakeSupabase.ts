@@ -12,7 +12,7 @@
  * 커플 B 행을 이 대역에 심어 검증한다.
  *
  * 지원 범위는 이 리포지토리의 라우트가 실제로 쓰는 연산으로 한정한다 —
- * select/insert/update/delete + eq/in/ilike/contains/or/order/limit/single/maybeSingle,
+ * select/insert/update/delete + eq/in/is/not/gte/lte/ilike/contains/or/order/limit/single/maybeSingle,
  * 그리고 head:true 카운트. 임베드 문법('*, category:...')은 파싱하지 않고 행을 그대로
  * 돌려준다(격리 판정에 열 선택은 영향이 없다).
  */
@@ -23,6 +23,8 @@ export type FakeDb = Record<string, FakeRow[]>
 type Filter =
   | { op: 'eq'; field: string; value: any }
   | { op: 'in'; field: string; values: any[] }
+  | { op: 'is' | 'notIs'; field: string; value: any }
+  | { op: 'gte' | 'lte'; field: string; value: any }
   | { op: 'ilike'; field: string; pattern: string }
   | { op: 'contains'; field: string; values: any[] }
   | { op: 'or'; clauses: string[] }
@@ -39,6 +41,14 @@ function matches(row: FakeRow, f: Filter): boolean {
       return row[f.field] === f.value
     case 'in':
       return f.values.includes(row[f.field])
+    case 'is':
+      return (row[f.field] ?? null) === f.value
+    case 'notIs':
+      return (row[f.field] ?? null) !== f.value
+    case 'gte':
+      return row[f.field] != null && row[f.field] >= f.value
+    case 'lte':
+      return row[f.field] != null && row[f.field] <= f.value
     case 'ilike':
       return ilikeMatch(row[f.field], f.pattern)
     case 'contains':
@@ -69,10 +79,41 @@ function nextId() {
  * 없어도 위시리스트로 들어간다 — 이걸 재현하지 않으면 회귀 테스트가 실제 동작과
  * 어긋난다(생성한 행이 목록에 안 보이는 것처럼 관측된다).
  */
+const AGENT_COLUMNS: FakeRow = {
+  info_status: 'none', info_source_url: null, info_checked_at: null,
+  created_by: null, created_via_token: null, idempotency_key: null,
+}
+
 const COLUMN_DEFAULTS: Record<string, FakeRow> = {
-  activities: { status: 'wishlist', time_of_day: 'any', image_urls: [], visited_at: null, rating: null, review_note: null },
-  places: { status: 'wishlist', meal_times: [], image_urls: [], visited_at: null, rating: null, review_note: null },
+  agent_tokens: { last_used_at: null, revoked_at: null },
+  activities: { ...AGENT_COLUMNS, status: 'wishlist', time_of_day: 'any', image_urls: [], visited_at: null, rating: null, review_note: null },
+  places: { ...AGENT_COLUMNS, status: 'wishlist', meal_times: [], image_urls: [], visited_at: null, rating: null, review_note: null },
   recommendations_log: { recommended_ids: [], selected_id: null },
+}
+
+/** 024 의 에이전트 등록 가드 트리거 + verified CHECK 대역. 어기면 Postgres 와 같은 코드의 오류. */
+function agentViolation(db: FakeDb, table: string, row: FakeRow, inserting: boolean) {
+  if (table !== 'activities' && table !== 'places') return null
+  if (row.info_status === 'verified' && !(row.info_source_url && row.info_checked_at)) {
+    return { code: '23514', message: `violates check constraint "${table}_verified_needs_source"` }
+  }
+  if (!inserting) return null
+  const all = [...(db.activities ?? []), ...(db.places ?? [])]
+  if (
+    row.idempotency_key &&
+    all.some((r) => r.couple_id === row.couple_id && r.idempotency_key === row.idempotency_key)
+  ) {
+    return { code: '23505', message: 'idempotency_key_exists' }
+  }
+  const kstDay = (iso: string) => new Date(new Date(iso).getTime() + 9 * 3600_000).toISOString().slice(0, 10)
+  if (row.created_via_token) {
+    const today = kstDay(row.created_at)
+    const used = all.filter(
+      (r) => r.created_via_token === row.created_via_token && kstDay(r.created_at) === today
+    )
+    if (used.length >= 30) return { code: 'P0001', message: 'agent_daily_limit' }
+  }
+  return null
 }
 
 class FakeQuery implements PromiseLike<any> {
@@ -124,6 +165,28 @@ class FakeQuery implements PromiseLike<any> {
 
   in(field: string, values: any[]) {
     this.filters.push({ op: 'in', field, values })
+    return this
+  }
+
+  is(field: string, value: any) {
+    this.filters.push({ op: 'is', field, value })
+    return this
+  }
+
+  /** `.not(col, 'is', null)` 형태만 쓴다. */
+  not(field: string, op: string, value: any) {
+    if (op !== 'is') throw new Error(`fakeSupabase: not() 미지원 연산 ${op}`)
+    this.filters.push({ op: 'notIs', field, value })
+    return this
+  }
+
+  gte(field: string, value: any) {
+    this.filters.push({ op: 'gte', field, value })
+    return this
+  }
+
+  lte(field: string, value: any) {
+    this.filters.push({ op: 'lte', field, value })
     return this
   }
 
@@ -181,11 +244,17 @@ class FakeQuery implements PromiseLike<any> {
           ...COLUMN_DEFAULTS[this.table],
           ...this.payload,
         }
+        const violation = agentViolation(this.db, this.table, row, true)
+        if (violation) return { data: null, error: violation }
         this.rows.push(row)
         return { data: [row], error: null }
       }
       case 'update': {
         const hit = this.matched()
+        for (const row of hit) {
+          const violation = agentViolation(this.db, this.table, { ...row, ...this.payload }, false)
+          if (violation) return { data: null, error: violation }
+        }
         for (const row of hit) Object.assign(row, this.payload, { updated_at: new Date().toISOString() })
         return { data: hit, error: null }
       }
